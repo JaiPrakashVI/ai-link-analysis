@@ -4,13 +4,11 @@ import { Activity, Settings } from 'lucide-react';
 interface HeaderProps {
   apiUrl: string;
   setApiUrl: (url: string) => void;
-  isBackendHealthy: boolean | null;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   apiUrl,
   setApiUrl,
-  isBackendHealthy,
 }) => {
   const [showSettings, setShowSettings] = useState(false);
   const [tempUrl, setTempUrl] = useState(apiUrl);
@@ -40,27 +38,8 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Backend status & links */}
+        {/* Settings & links */}
         <div className="flex items-center space-x-3">
-          
-          {/* Health indicator badge */}
-          <div className="hidden sm:flex items-center space-x-2 px-3 py-1 rounded-full text-xs font-medium bg-ink-50 border border-ink-200/80">
-            <span className="relative flex h-2 w-2">
-              <span
-                className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                  isBackendHealthy ? 'bg-emerald-400' : 'bg-amber-400'
-                }`}
-              ></span>
-              <span
-                className={`relative inline-flex rounded-full h-2 w-2 ${
-                  isBackendHealthy ? 'bg-emerald-500' : 'bg-amber-500'
-                }`}
-              ></span>
-            </span>
-            <span className="text-ink-600 font-mono text-[11px]">
-              {isBackendHealthy ? 'Backend Active' : 'Checking status...'}
-            </span>
-          </div>
 
           {/* Settings modal trigger */}
           <div className="relative">

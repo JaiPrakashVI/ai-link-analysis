@@ -44,27 +44,14 @@ export default function App() {
   const [data, setData] = useState<LinkAnalysisResponse | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('audit');
-  const [isBackendHealthy, setIsBackendHealthy] = useState<boolean | null>(null);
 
   const healthReport = useMemo(() => {
     if (!data) return null;
     return computeSeoHealthReport(data.technical_seo_audit);
   }, [data]);
 
-  // Check health on load or when apiUrl changes
   useEffect(() => {
     localStorage.setItem('linkpulse_api_url', apiUrl);
-
-    const checkHealth = async () => {
-      try {
-        const res = await fetch(`${apiUrl}/health`);
-        setIsBackendHealthy(res.ok);
-      } catch {
-        setIsBackendHealthy(false);
-      }
-    };
-
-    checkHealth();
   }, [apiUrl]);
 
   const handleClearHistory = () => {
@@ -142,7 +129,6 @@ export default function App() {
       <Header
         apiUrl={apiUrl}
         setApiUrl={setApiUrl}
-        isBackendHealthy={isBackendHealthy}
       />
 
       {/* Main Content */}
