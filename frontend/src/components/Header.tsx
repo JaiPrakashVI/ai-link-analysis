@@ -90,7 +90,7 @@ export const Header: React.FC<HeaderProps> = ({
                     <button
                       type="button"
                       onClick={() => {
-                        setTempUrl('https://ai-link-analysis-nwkt.onrender.com');
+                        setTempUrl('https://ai-link-analysis-1.onrender.com');
                       }}
                       className="text-[11px] text-orange-600 hover:underline"
                     >

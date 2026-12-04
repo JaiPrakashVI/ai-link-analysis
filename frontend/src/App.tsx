@@ -22,7 +22,7 @@ import {
 
 type TabKey = 'audit' | 'competitors' | 'queries' | 'strategy' | 'services' | 'audience';
 
-const DEFAULT_API_URL = 'https://ai-link-analysis-nwkt.onrender.com';
+const DEFAULT_API_URL = 'https://ai-link-analysis-1.onrender.com';
 
 export default function App() {
   const [apiUrl, setApiUrl] = useState<string>(() => {
@@ -314,7 +314,7 @@ export default function App() {
             <span className="font-mono">Sub-5ms TTL Cache Active</span>
             <span>&bull;</span>
             <a
-              href="https://ai-link-analysis-nwkt.onrender.com/docs"
+              href="https://ai-link-analysis-1.onrender.com/docs"
               target="_blank"
               rel="noopener noreferrer"
               className="text-orange-600 hover:underline font-medium"

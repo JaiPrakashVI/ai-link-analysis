@@ -34,16 +34,16 @@ The service is containerized with Docker and deployed live on Render with automa
 
 | Resource | Target URL | Description |
 | :--- | :--- | :--- |
-| **Live Base URL** | [`https://ai-link-analysis-nwkt.onrender.com`](https://ai-link-analysis-nwkt.onrender.com) | Root service gateway & metadata |
-| **POST Analysis Endpoint** | [`https://ai-link-analysis-nwkt.onrender.com/link-analysis`](https://ai-link-analysis-nwkt.onrender.com/link-analysis) | Primary website intelligence & SEO analysis API |
-| **Interactive Swagger UI** | [`https://ai-link-analysis-nwkt.onrender.com/docs`](https://ai-link-analysis-nwkt.onrender.com/docs) | Interactive OpenAPI 3.1 documentation & test runner |
-| **ReDoc Specification** | [`https://ai-link-analysis-nwkt.onrender.com/redoc`](https://ai-link-analysis-nwkt.onrender.com/redoc) | Alternative structured technical API reference |
-| **Health Check** | [`https://ai-link-analysis-nwkt.onrender.com/health`](https://ai-link-analysis-nwkt.onrender.com/health) | Uptime status, cache diagnostics & environment info |
+| **Live Base URL** | [`https://ai-link-analysis-1.onrender.com`](https://ai-link-analysis-1.onrender.com) | Root service gateway & metadata |
+| **POST Analysis Endpoint** | [`https://ai-link-analysis-1.onrender.com/link-analysis`](https://ai-link-analysis-1.onrender.com/link-analysis) | Primary website intelligence & SEO analysis API |
+| **Interactive Swagger UI** | [`https://ai-link-analysis-1.onrender.com/docs`](https://ai-link-analysis-1.onrender.com/docs) | Interactive OpenAPI 3.1 documentation & test runner |
+| **ReDoc Specification** | [`https://ai-link-analysis-1.onrender.com/redoc`](https://ai-link-analysis-1.onrender.com/redoc) | Alternative structured technical API reference |
+| **Health Check** | [`https://ai-link-analysis-1.onrender.com/health`](https://ai-link-analysis-1.onrender.com/health) | Uptime status, cache diagnostics & environment info |
 
 ### Quick Test via cURL
 
 ```bash
-curl -X POST https://ai-link-analysis-nwkt.onrender.com/link-analysis \
+curl -X POST https://ai-link-analysis-1.onrender.com/link-analysis \
   -H "Content-Type: application/json" \
   -d '{"url": "https://crest.dxora.com"}'
 ```
