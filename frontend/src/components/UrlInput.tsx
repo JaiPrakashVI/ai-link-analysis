@@ -1,9 +1,17 @@
 import React, { useState } from 'react';
-import { Globe, ArrowRight, Loader2, Sparkles } from 'lucide-react';
+import { Globe, ArrowRight, Loader2, Sparkles, History, X } from 'lucide-react';
+
+export interface AuditHistoryItem {
+  url: string;
+  brandName: string;
+  score: number;
+}
 
 interface UrlInputProps {
   onAnalyze: (url: string) => void;
   isLoading: boolean;
+  history?: AuditHistoryItem[];
+  onClearHistory?: () => void;
 }
 
 const SAMPLE_URLS = [
@@ -13,7 +21,12 @@ const SAMPLE_URLS = [
   { label: 'Vercel', url: 'https://vercel.com' },
 ];
 
-export const UrlInput: React.FC<UrlInputProps> = ({ onAnalyze, isLoading }) => {
+export const UrlInput: React.FC<UrlInputProps> = ({
+  onAnalyze,
+  isLoading,
+  history = [],
+  onClearHistory,
+}) => {
   const [inputUrl, setInputUrl] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -39,7 +52,7 @@ export const UrlInput: React.FC<UrlInputProps> = ({ onAnalyze, isLoading }) => {
     }
   };
 
-  const handleSelectSample = (url: string) => {
+  const handleSelectUrl = (url: string) => {
     setInputUrl(url);
     setValidationError(null);
     onAnalyze(url);
@@ -47,11 +60,10 @@ export const UrlInput: React.FC<UrlInputProps> = ({ onAnalyze, isLoading }) => {
 
   return (
     <div className="w-full max-w-3xl mx-auto text-center py-6 sm:py-10">
-      
       {/* Category Pill */}
       <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full text-xs font-semibold bg-orange-50 text-orange-600 border border-orange-200/60 mb-4 shadow-xs">
         <Sparkles className="w-3.5 h-3.5" />
-        <span>Autonomous Website & Market Intelligence</span>
+        <span>Autonomous Website &amp; Market Intelligence</span>
       </div>
 
       {/* Main Headline */}
@@ -63,7 +75,7 @@ export const UrlInput: React.FC<UrlInputProps> = ({ onAnalyze, isLoading }) => {
       </h1>
 
       <p className="text-sm sm:text-base text-ink-500 max-w-xl mx-auto mb-8 font-normal leading-relaxed">
-        Input any public domain to extract deterministic technical SEO facts, benchmark direct competitors, and map high-intent search queries.
+        Input any public domain to extract deterministic technical SEO facts, diagnose critical issues, benchmark direct competitors, and map high-intent search queries.
       </p>
 
       {/* Search Bar Container */}
@@ -72,7 +84,7 @@ export const UrlInput: React.FC<UrlInputProps> = ({ onAnalyze, isLoading }) => {
           <div className="pl-3 pr-2 text-ink-400">
             <Globe className="w-5 h-5" />
           </div>
-          
+
           <input
             type="text"
             value={inputUrl}
@@ -119,13 +131,55 @@ export const UrlInput: React.FC<UrlInputProps> = ({ onAnalyze, isLoading }) => {
             key={sample.url}
             type="button"
             disabled={isLoading}
-            onClick={() => handleSelectSample(sample.url)}
-            className="text-xs font-medium px-2.5 py-1 rounded-lg bg-white border border-ink-200 text-ink-600 hover:text-orange-600 hover:border-orange-300 hover:bg-orange-50/50 transition-all shadow-2xs disabled:opacity-50"
+            onClick={() => handleSelectUrl(sample.url)}
+            className="text-xs font-medium px-2.5 py-1 rounded-lg bg-white border border-ink-200 text-ink-600 hover:text-orange-600 hover:border-orange-300 hover:bg-orange-50/50 transition-all shadow-2xs disabled:opacity-50 cursor-pointer"
           >
             {sample.label}
           </button>
         ))}
       </div>
+
+      {/* Recent Audits History */}
+      {history.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-3 mt-1">
+          <span className="inline-flex items-center space-x-1 text-[11px] text-ink-400 font-medium mr-1">
+            <History className="w-3 h-3" />
+            <span>Recent:</span>
+          </span>
+          {history.map((item) => (
+            <button
+              key={item.url}
+              type="button"
+              disabled={isLoading}
+              onClick={() => handleSelectUrl(item.url)}
+              className="inline-flex items-center space-x-1.5 text-[11px] font-medium px-2.5 py-1 rounded-lg bg-ink-50 border border-ink-200/80 text-ink-700 hover:text-orange-600 hover:border-orange-300 transition-all cursor-pointer disabled:opacity-50"
+            >
+              <span>{item.brandName}</span>
+              <span
+                className={`font-mono font-bold px-1.5 py-0.2 rounded text-[10px] ${
+                  item.score >= 90
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : item.score >= 75
+                      ? 'bg-orange-100 text-orange-700'
+                      : 'bg-rose-100 text-rose-700'
+                }`}
+              >
+                {item.score}
+              </span>
+            </button>
+          ))}
+          {onClearHistory && (
+            <button
+              type="button"
+              onClick={onClearHistory}
+              title="Clear recent history"
+              className="p-1 text-ink-400 hover:text-ink-700 transition-colors cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };

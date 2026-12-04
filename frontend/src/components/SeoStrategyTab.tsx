@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { SeoImprovements } from '../types';
-import { Key, Layers } from 'lucide-react';
+import { Key, Layers, Monitor, Smartphone, Copy, Check, Globe } from 'lucide-react';
 
 interface SeoStrategyTabProps {
   seo: SeoImprovements;
   currentTitle?: string | null;
+  currentMeta?: string | null;
+  website?: string;
 }
 
 const getContentTypeBadge = (type: string) => {
@@ -24,22 +26,173 @@ const getContentTypeBadge = (type: string) => {
   }
 };
 
-export const SeoStrategyTab: React.FC<SeoStrategyTabProps> = ({ seo, currentTitle }) => {
+export const SeoStrategyTab: React.FC<SeoStrategyTabProps> = ({
+  seo,
+  currentTitle,
+  currentMeta,
+  website,
+}) => {
+  const [serpDevice, setSerpDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [serpMode, setSerpMode] = useState<'recommended' | 'current'>('recommended');
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  const handleCopy = (key: string, text: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedField(key);
+    setTimeout(() => setCopiedField(null), 1800);
+  };
+
+  const previewTitle =
+    serpMode === 'recommended' ? seo.recommended_title : currentTitle || 'No <title> tag detected';
+  const previewMeta =
+    serpMode === 'recommended'
+      ? seo.meta_description
+      : currentMeta || 'No meta description declared on the live page.';
+
+  let displayHost = 'example.com';
+  let displayBreadcrumb = 'https://example.com';
+  if (website) {
+    try {
+      const parsed = new URL(website);
+      displayHost = parsed.hostname;
+      displayBreadcrumb = `${parsed.protocol}//${parsed.hostname}${parsed.pathname === '/' ? '' : parsed.pathname}`;
+    } catch {
+      displayHost = website;
+    }
+  }
+
   return (
     <div className="space-y-8">
-      
+      {/* Interactive Google SERP Preview */}
+      <div className="bg-white rounded-2xl border border-ink-200/90 p-6 shadow-subtle">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div>
+            <span className="text-xs font-bold text-orange-600 uppercase tracking-wider block">
+              Live Google SERP Simulator
+            </span>
+            <h3 className="text-base font-bold text-ink-900">
+              Search Snippet Preview &amp; Truncation Check
+            </h3>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Current vs Recommended toggle */}
+            <div className="inline-flex p-1 bg-ink-100 rounded-xl border border-ink-200/80 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setSerpMode('recommended')}
+                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                  serpMode === 'recommended'
+                    ? 'bg-orange-500 text-white shadow-xs'
+                    : 'text-ink-600 hover:text-ink-900'
+                }`}
+              >
+                AI Recommended
+              </button>
+              <button
+                type="button"
+                onClick={() => setSerpMode('current')}
+                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                  serpMode === 'current'
+                    ? 'bg-white text-ink-900 shadow-xs'
+                    : 'text-ink-600 hover:text-ink-900'
+                }`}
+              >
+                Current Live
+              </button>
+            </div>
+
+            {/* Desktop vs Mobile toggle */}
+            <div className="inline-flex p-1 bg-ink-100 rounded-xl border border-ink-200/80 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setSerpDevice('desktop')}
+                className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                  serpDevice === 'desktop'
+                    ? 'bg-white text-ink-900 shadow-xs'
+                    : 'text-ink-500 hover:text-ink-900'
+                }`}
+                title="Desktop SERP"
+              >
+                <Monitor className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSerpDevice('mobile')}
+                className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+                  serpDevice === 'mobile'
+                    ? 'bg-white text-ink-900 shadow-xs'
+                    : 'text-ink-500 hover:text-ink-900'
+                }`}
+                title="Mobile SERP"
+              >
+                <Smartphone className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Simulated Google Search Card */}
+        <div
+          className={`rounded-2xl border border-ink-200 bg-[#FFFFFF] p-5 transition-all ${
+            serpDevice === 'mobile' ? 'max-w-[380px] mx-auto shadow-ios' : 'w-full'
+          }`}
+        >
+          <div className="flex items-center space-x-2.5 mb-1.5">
+            <div className="w-7 h-7 rounded-full bg-ink-100 border border-ink-200 flex items-center justify-center text-ink-500">
+              <Globe className="w-3.5 h-3.5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-ink-900 truncate">{displayHost}</div>
+              <div className="text-[11px] text-ink-500 truncate">{displayBreadcrumb}</div>
+            </div>
+          </div>
+
+          <div
+            className={`text-[#1a0dab] hover:underline font-medium leading-snug mb-1 ${
+              serpDevice === 'mobile' ? 'text-base line-clamp-2' : 'text-xl truncate'
+            }`}
+          >
+            {previewTitle}
+          </div>
+
+          <p className="text-[13px] text-[#4d5156] leading-relaxed line-clamp-2">
+            {previewMeta}
+          </p>
+        </div>
+      </div>
+
       {/* Title & Meta Recommendation Card */}
       <div className="bg-white rounded-2xl border border-ink-200/90 p-6 shadow-subtle space-y-5">
         <div>
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <span className="text-xs font-bold text-orange-600 uppercase tracking-wider block">
               Optimized Document Title
             </span>
-            {currentTitle && (
-              <span className="text-[11px] font-mono text-ink-400">
-                Current: {currentTitle.length} chars → Recommended: {seo.recommended_title.length} chars
-              </span>
-            )}
+            <div className="flex items-center space-x-3">
+              {currentTitle && (
+                <span className="text-[11px] font-mono text-ink-400">
+                  Current: {currentTitle.length} chars → Recommended: {seo.recommended_title.length} chars
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => handleCopy('title', seo.recommended_title)}
+                className="inline-flex items-center space-x-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-ink-50 border border-ink-200 text-ink-700 hover:text-orange-600 hover:border-orange-200 transition-colors cursor-pointer"
+              >
+                {copiedField === 'title' ? (
+                  <>
+                    <Check className="w-3 h-3 text-emerald-600" />
+                    <span className="text-emerald-600">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3 h-3" />
+                    <span>Copy Title</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           {currentTitle && (
@@ -66,9 +219,28 @@ export const SeoStrategyTab: React.FC<SeoStrategyTabProps> = ({ seo, currentTitl
 
         {/* Meta Description */}
         <div className="pt-4 border-t border-ink-100">
-          <span className="text-xs font-bold text-ink-500 uppercase tracking-wider block mb-2">
-            Recommended Meta Description
-          </span>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-bold text-ink-500 uppercase tracking-wider block">
+              Recommended Meta Description
+            </span>
+            <button
+              type="button"
+              onClick={() => handleCopy('meta', seo.meta_description)}
+              className="inline-flex items-center space-x-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-ink-50 border border-ink-200 text-ink-700 hover:text-orange-600 hover:border-orange-200 transition-colors cursor-pointer"
+            >
+              {copiedField === 'meta' ? (
+                <>
+                  <Check className="w-3 h-3 text-emerald-600" />
+                  <span className="text-emerald-600">Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3" />
+                  <span>Copy Meta</span>
+                </>
+              )}
+            </button>
+          </div>
           <p className="text-sm text-ink-800 bg-ink-50/70 p-3.5 rounded-xl border border-ink-200 leading-relaxed font-normal">
             {seo.meta_description}
           </p>
@@ -80,10 +252,39 @@ export const SeoStrategyTab: React.FC<SeoStrategyTabProps> = ({ seo, currentTitl
 
       {/* Semantic Keyword Clusters */}
       <div className="bg-white rounded-2xl border border-ink-200/90 p-6 shadow-subtle space-y-6">
-        <h3 className="text-base font-bold text-ink-900 flex items-center space-x-2">
-          <Key className="w-4 h-4 text-orange-500" />
-          <span>Semantic Keyword Architecture</span>
-        </h3>
+        <div className="flex items-center justify-between">
+          <h3 className="text-base font-bold text-ink-900 flex items-center space-x-2">
+            <Key className="w-4 h-4 text-orange-500" />
+            <span>Semantic Keyword Architecture</span>
+          </h3>
+          <button
+            type="button"
+            onClick={() =>
+              handleCopy(
+                'all-keywords',
+                [
+                  seo.primary_keyword,
+                  ...seo.secondary_keywords,
+                  ...seo.long_tail_keywords,
+                  ...seo.business_keywords,
+                ].join(', ')
+              )
+            }
+            className="inline-flex items-center space-x-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-ink-50 border border-ink-200 text-ink-700 hover:text-orange-600 hover:border-orange-200 transition-colors cursor-pointer"
+          >
+            {copiedField === 'all-keywords' ? (
+              <>
+                <Check className="w-3 h-3 text-emerald-600" />
+                <span className="text-emerald-600">Copied All</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3 h-3" />
+                <span>Copy All Keywords</span>
+              </>
+            )}
+          </button>
+        </div>
 
         {/* Primary Keyword */}
         <div>
@@ -151,37 +352,34 @@ export const SeoStrategyTab: React.FC<SeoStrategyTabProps> = ({ seo, currentTitl
       <div>
         <h3 className="text-base font-bold text-ink-900 mb-4 flex items-center space-x-2">
           <Layers className="w-4 h-4 text-orange-500" />
-          <span>Recommended Content Expansion Blueprints ({seo.supporting_content.length})</span>
+          <span>Recommended Supporting Content Blueprint ({seo.supporting_content.length})</span>
         </h3>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {seo.supporting_content.map((content, idx) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {seo.supporting_content.map((item, idx) => (
             <div
               key={idx}
-              className="bg-white rounded-2xl border border-ink-200/90 p-5 shadow-subtle hover:shadow-ios transition-all"
+              className="bg-white rounded-2xl border border-ink-200/90 p-5 shadow-subtle hover:shadow-ios transition-all flex flex-col justify-between"
             >
-              <div className="flex items-center justify-between mb-2">
+              <div>
                 <span
-                  className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${getContentTypeBadge(
-                    content.type
+                  className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border mb-3 ${getContentTypeBadge(
+                    item.type
                   )}`}
                 >
-                  {content.type}
+                  {item.type}
                 </span>
-                <span className="text-[11px] font-mono text-ink-400 font-medium">Blueprint #{idx + 1}</span>
+                <h4 className="text-sm font-bold text-ink-900 leading-snug mb-2">
+                  {item.title}
+                </h4>
               </div>
-
-              <h4 className="text-sm font-bold text-ink-900 mb-2 leading-snug">
-                {content.title}
-              </h4>
               <p className="text-xs text-ink-600 leading-relaxed font-normal">
-                {content.description}
+                {item.description}
               </p>
             </div>
           ))}
         </div>
       </div>
-
     </div>
   );
 };

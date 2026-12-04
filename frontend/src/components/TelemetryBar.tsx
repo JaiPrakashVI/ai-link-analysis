@@ -1,13 +1,27 @@
 import React, { useState } from 'react';
-import type { AnalysisMetadata, BrandInfo } from '../types';
-import { Cpu, Zap, Clock, Coins, Layers, Check, Copy, ExternalLink, RefreshCw } from 'lucide-react';
+import type { AnalysisMetadata, BrandInfo, LinkAnalysisResponse } from '../types';
+import { buildMarkdownReport, type SeoHealthReport } from '../utils/seoScoring';
+import {
+  Cpu,
+  Zap,
+  Clock,
+  Coins,
+  Layers,
+  Check,
+  Copy,
+  ExternalLink,
+  RefreshCw,
+  Download,
+  ShieldCheck,
+} from 'lucide-react';
 
 interface TelemetryBarProps {
   metadata: AnalysisMetadata;
   brand: BrandInfo;
   website: string;
   onRefresh: () => void;
-  fullData: any;
+  fullData: LinkAnalysisResponse;
+  healthReport: SeoHealthReport;
 }
 
 export const TelemetryBar: React.FC<TelemetryBarProps> = ({
@@ -16,6 +30,7 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
   website,
   onRefresh,
   fullData,
+  healthReport,
 }) => {
   const [copied, setCopied] = useState(false);
 
@@ -25,18 +40,42 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleExportMarkdown = () => {
+    const md = buildMarkdownReport(fullData, healthReport);
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const safeName = brand.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    a.download = `${safeName || 'site'}-linkpulse-audit.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const scorePillStyle =
+    healthReport.score >= 90
+      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      : healthReport.score >= 75
+        ? 'bg-orange-50 text-orange-700 border-orange-200'
+        : 'bg-rose-50 text-rose-700 border-rose-200';
+
   return (
     <div className="bg-white rounded-3xl border border-ink-200/90 shadow-ios p-5 sm:p-6 mb-8 transition-all">
-      
       {/* Brand title & actions */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-ink-100">
         <div>
-          <div className="flex items-center space-x-2.5 mb-1.5 flex-wrap">
+          <div className="flex items-center space-x-2.5 mb-1.5 flex-wrap gap-y-1.5">
             <h2 className="text-xl sm:text-2xl font-extrabold text-ink-900 tracking-tight">
               {brand.name}
             </h2>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-orange-50 text-orange-600 border border-orange-200/80">
               {brand.category}
+            </span>
+            <span
+              className={`inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-xs font-bold font-mono border ${scorePillStyle}`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>SEO {healthReport.score}/100</span>
             </span>
           </div>
 
@@ -52,10 +91,10 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
         </div>
 
         {/* Action buttons */}
-        <div className="flex items-center space-x-2 flex-shrink-0">
+        <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
           <button
             onClick={onRefresh}
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border border-ink-200 text-xs font-medium text-ink-700 bg-white hover:bg-ink-50 transition-colors shadow-2xs"
+            className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border border-ink-200 text-xs font-medium text-ink-700 bg-white hover:bg-ink-50 transition-colors shadow-2xs cursor-pointer"
             title="Re-run analysis to test cache hit"
           >
             <RefreshCw className="w-3.5 h-3.5 text-ink-500" />
@@ -63,8 +102,17 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
           </button>
 
           <button
+            onClick={handleExportMarkdown}
+            className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border border-ink-200 text-xs font-medium text-ink-700 bg-white hover:bg-ink-50 transition-colors shadow-2xs cursor-pointer"
+            title="Download Markdown Executive Audit Report"
+          >
+            <Download className="w-3.5 h-3.5 text-orange-500" />
+            <span>Export .md</span>
+          </button>
+
+          <button
             onClick={handleCopyJson}
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border border-ink-200 text-xs font-medium text-ink-700 bg-white hover:bg-ink-50 transition-colors shadow-2xs"
+            className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl border border-ink-200 text-xs font-medium text-ink-700 bg-white hover:bg-ink-50 transition-colors shadow-2xs cursor-pointer"
           >
             {copied ? (
               <>
@@ -82,13 +130,10 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
       </div>
 
       {/* Executive Summary */}
-      <p className="text-sm text-ink-600 py-4 leading-relaxed font-normal">
-        {brand.summary}
-      </p>
+      <p className="text-sm text-ink-600 py-4 leading-relaxed font-normal">{brand.summary}</p>
 
       {/* Telemetry Metrics Row */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-4 border-t border-ink-100">
-        
         {/* Metric 1: Model */}
         <div className="p-3 rounded-2xl bg-ink-50/70 border border-ink-100">
           <div className="flex items-center space-x-1.5 text-[11px] font-semibold text-ink-500 mb-1">
@@ -124,7 +169,7 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
             <Clock className="w-3.5 h-3.5 text-orange-500" />
             <span>LATENCY</span>
           </div>
-          <div className="text-xs font-bold font-mono text-ink-900">
+          <div className="text-xs font-bold font-mono text-ink-900 tabular-nums">
             {metadata.processing_time_ms.toLocaleString()} ms
           </div>
         </div>
@@ -135,7 +180,7 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
             <Layers className="w-3.5 h-3.5 text-orange-500" />
             <span>TOKENS</span>
           </div>
-          <div className="text-xs font-bold font-mono text-ink-900">
+          <div className="text-xs font-bold font-mono text-ink-900 tabular-nums">
             {metadata.input_tokens.toLocaleString()} / {metadata.output_tokens.toLocaleString()}
           </div>
         </div>
@@ -146,11 +191,10 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
             <Coins className="w-3.5 h-3.5 text-orange-500" />
             <span>EST. COST</span>
           </div>
-          <div className="text-xs font-bold font-mono text-emerald-600">
+          <div className="text-xs font-bold font-mono text-emerald-600 tabular-nums">
             ${metadata.estimated_cost_usd.toFixed(6)}
           </div>
         </div>
-
       </div>
     </div>
   );

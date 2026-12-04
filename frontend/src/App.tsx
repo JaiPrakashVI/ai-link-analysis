@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Header } from './components/Header';
-import { UrlInput } from './components/UrlInput';
+import { UrlInput, type AuditHistoryItem } from './components/UrlInput';
 import { TelemetryBar } from './components/TelemetryBar';
 import { SeoAuditTab } from './components/SeoAuditTab';
 import { CompetitorsTab } from './components/CompetitorsTab';
@@ -8,6 +8,7 @@ import { QueriesTab } from './components/QueriesTab';
 import { SeoStrategyTab } from './components/SeoStrategyTab';
 import { ServicesTab } from './components/ServicesTab';
 import { AudienceTab } from './components/AudienceTab';
+import { computeSeoHealthReport } from './utils/seoScoring';
 import type { LinkAnalysisResponse, ApiError } from './types';
 import {
   FileCheck2,
@@ -29,12 +30,26 @@ export default function App() {
     return localStorage.getItem('linkpulse_api_url') || DEFAULT_API_URL;
   });
 
+  const [history, setHistory] = useState<AuditHistoryItem[]>(() => {
+    try {
+      const raw = localStorage.getItem('linkpulse_history');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [isLoading, setIsLoading] = useState(false);
   const [currentUrl, setCurrentUrl] = useState('');
   const [data, setData] = useState<LinkAnalysisResponse | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('audit');
   const [isBackendHealthy, setIsBackendHealthy] = useState<boolean | null>(null);
+
+  const healthReport = useMemo(() => {
+    if (!data) return null;
+    return computeSeoHealthReport(data.technical_seo_audit);
+  }, [data]);
 
   // Check health on load or when apiUrl changes
   useEffect(() => {
@@ -43,11 +58,7 @@ export default function App() {
     const checkHealth = async () => {
       try {
         const res = await fetch(`${apiUrl}/health`);
-        if (res.ok) {
-          setIsBackendHealthy(true);
-        } else {
-          setIsBackendHealthy(false);
-        }
+        setIsBackendHealthy(res.ok);
       } catch {
         setIsBackendHealthy(false);
       }
@@ -55,6 +66,11 @@ export default function App() {
 
     checkHealth();
   }, [apiUrl]);
+
+  const handleClearHistory = () => {
+    setHistory([]);
+    localStorage.removeItem('linkpulse_history');
+  };
 
   const handleAnalyze = async (url: string) => {
     setIsLoading(true);
@@ -77,14 +93,31 @@ export default function App() {
         });
         setData(null);
       } else {
-        setData(responseJson);
+        const typedResponse = responseJson as LinkAnalysisResponse;
+        setData(typedResponse);
         setActiveTab('audit');
+
+        const report = computeSeoHealthReport(typedResponse.technical_seo_audit);
+        setHistory((prev) => {
+          const next = [
+            {
+              url: typedResponse.website,
+              brandName: typedResponse.brand.name,
+              score: report.score,
+            },
+            ...prev.filter((item) => item.url !== typedResponse.website),
+          ].slice(0, 5);
+          localStorage.setItem('linkpulse_history', JSON.stringify(next));
+          return next;
+        });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Network connection error reaching backend server. Please verify your connection or Render instance.';
       setError({
-        detail:
-          err.message ||
-          'Network connection error reaching backend server. Please verify your connection or Render instance.',
+        detail: message,
         error_code: 'CLIENT_NETWORK_ERROR',
       });
       setData(null);
@@ -99,6 +132,10 @@ export default function App() {
     }
   };
 
+  const totalIssues = healthReport
+    ? healthReport.criticalCount + healthReport.warningCount
+    : 0;
+
   return (
     <div className="min-h-screen flex flex-col bg-[#FBFBFD]">
       {/* Header */}
@@ -110,9 +147,13 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-        
         {/* Search Hero */}
-        <UrlInput onAnalyze={handleAnalyze} isLoading={isLoading} />
+        <UrlInput
+          onAnalyze={handleAnalyze}
+          isLoading={isLoading}
+          history={history}
+          onClearHistory={handleClearHistory}
+        />
 
         {/* Loading Indicator State */}
         {isLoading && (
@@ -163,7 +204,7 @@ export default function App() {
                 <p className="text-xs text-rose-800 leading-relaxed font-normal">
                   {error.detail}
                 </p>
-                
+
                 {error.error_code === 'SSRF_PROHIBITED_DESTINATION' && (
                   <p className="text-[11px] text-ink-500 mt-2">
                     Security Policy: Loopback addresses (127.0.0.1, localhost) and private RFC 1918 subnets cannot be scanned.
@@ -180,7 +221,7 @@ export default function App() {
         )}
 
         {/* Analysis Results View */}
-        {data && !isLoading && (
+        {data && healthReport && !isLoading && (
           <div className="animate-in fade-in duration-300">
             {/* Top Telemetry & Brand Strip */}
             <TelemetryBar
@@ -189,6 +230,7 @@ export default function App() {
               website={data.website}
               onRefresh={handleRefresh}
               fullData={data}
+              healthReport={healthReport}
             />
 
             {/* iOS-Style Segmented Navigation Tab Bar */}
@@ -203,11 +245,15 @@ export default function App() {
               >
                 <FileCheck2 className="w-3.5 h-3.5" />
                 <span>Technical SEO Audit</span>
-                {data.technical_seo_audit.images_missing_alt > 0 && (
-                  <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
-                    activeTab === 'audit' ? 'bg-white/20 text-white' : 'bg-orange-100 text-orange-700'
-                  }`}>
-                    {data.technical_seo_audit.images_missing_alt} alerts
+                {totalIssues > 0 && (
+                  <span
+                    className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+                      activeTab === 'audit'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-orange-100 text-orange-700'
+                    }`}
+                  >
+                    {totalIssues} {totalIssues === 1 ? 'issue' : 'issues'}
                   </span>
                 )}
               </button>
@@ -233,7 +279,7 @@ export default function App() {
                 }`}
               >
                 <SearchCode className="w-3.5 h-3.5" />
-                <span>Search Queries (5)</span>
+                <span>Search Queries ({data.analysis.target_search_queries.length})</span>
               </button>
 
               <button
@@ -245,7 +291,7 @@ export default function App() {
                 }`}
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                <span>SEO Strategy &amp; Title</span>
+                <span>SEO Strategy &amp; SERP</span>
               </button>
 
               <button
@@ -275,9 +321,7 @@ export default function App() {
 
             {/* Active Tab Panel */}
             <div className="transition-all">
-              {activeTab === 'audit' && (
-                <SeoAuditTab audit={data.technical_seo_audit} />
-              )}
+              {activeTab === 'audit' && <SeoAuditTab audit={data.technical_seo_audit} />}
               {activeTab === 'competitors' && (
                 <CompetitorsTab data={data.analysis.competitor_analysis} />
               )}
@@ -288,11 +332,11 @@ export default function App() {
                 <SeoStrategyTab
                   seo={data.analysis.seo_improvements}
                   currentTitle={data.technical_seo_audit.title}
+                  currentMeta={data.technical_seo_audit.meta_description}
+                  website={data.website}
                 />
               )}
-              {activeTab === 'services' && (
-                <ServicesTab services={data.analysis.top_services} />
-              )}
+              {activeTab === 'services' && <ServicesTab services={data.analysis.top_services} />}
               {activeTab === 'audience' && (
                 <AudienceTab audience={data.analysis.target_audience} />
               )}
