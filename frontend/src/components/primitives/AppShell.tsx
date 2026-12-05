@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useAuth } from '../../context/AuthContext';
+import { LogoMark } from './LogoMark';
+import { BRAND } from '../../config/brand';
 
 export interface AppShellProps {
   children: React.ReactNode;
@@ -65,14 +67,9 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* 48px Sticky Top Utility Bar */}
       <header className="h-12 sticky top-0 z-30 bg-surface border-b border-line px-4 flex items-center justify-between gap-3">
         <div className="flex items-center space-x-3 min-w-0">
-          {/* Citeline Brand Mark: citation superscript [1] motif in Signal Orange */}
-          <NavLink to="/" className="flex items-baseline space-x-1.5 flex-shrink-0">
-            <span className="font-display text-xl text-ink tracking-tight leading-none">
-              Citeline
-            </span>
-            <sup className="font-mono text-[10px] font-semibold text-signal leading-none">
-              [1]
-            </sup>
+          {/* Brand Mark */}
+          <NavLink to="/" className="flex items-center flex-shrink-0">
+            <LogoMark />
           </NavLink>
 
           <span className="text-line-strong hidden sm:inline">/</span>
@@ -195,7 +192,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 </button>
 
                 <a
-                  href="https://buymeatea.in/jaiprakash"
+                  href={BRAND.supportUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => setProfileOpen(false)}

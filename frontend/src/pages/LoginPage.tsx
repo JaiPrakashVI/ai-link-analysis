@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Mail, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { LogoMark } from '../components/primitives/LogoMark';
 
 export const LoginPage: React.FC = () => {
   const { signInWithMagicLink, signInWithGoogle, isSupabaseConfigured } = useAuth();
@@ -49,9 +50,8 @@ export const LoginPage: React.FC = () => {
     <div className="min-h-screen bg-paper text-ink flex flex-col justify-center px-4 py-12">
       <div className="w-full max-w-md mx-auto space-y-6">
         <div className="flex items-center justify-between">
-          <Link to="/" className="flex items-baseline space-x-1">
-            <span className="font-display text-2xl text-ink">Citeline</span>
-            <sup className="font-mono text-[10px] font-semibold text-signal">[1]</sup>
+          <Link to="/" className="flex items-center">
+            <LogoMark />
           </Link>
           <Link to="/" className="text-xs text-muted hover:text-ink">
             ← Back to Overview
