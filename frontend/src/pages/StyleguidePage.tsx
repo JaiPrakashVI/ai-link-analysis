@@ -75,28 +75,28 @@ export const StyleguidePage: React.FC = () => {
           <h2 className="text-sm font-semibold text-ink">Form Controls (Default, Disabled, Error)</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-ink block">Input (Default)</label>
-              <Input placeholder="https://yoursite.com" />
+              <label htmlFor="sg-input-default" className="text-xs font-medium text-ink block">Input (Default)</label>
+              <Input id="sg-input-default" placeholder="https://yoursite.com" />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-ink block">Input (Disabled)</label>
-              <Input placeholder="Disabled input" disabled />
+              <label htmlFor="sg-input-disabled" className="text-xs font-medium text-ink block">Input (Disabled)</label>
+              <Input id="sg-input-disabled" placeholder="Disabled input" disabled />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-ink block">Input (Error)</label>
-              <Input defaultValue="ftp://invalid" error="Use https://" />
+              <label htmlFor="sg-input-error" className="text-xs font-medium text-ink block">Input (Error)</label>
+              <Input id="sg-input-error" defaultValue="ftp://invalid" error="Use https://" />
               <span className="text-[11px] text-signal-text">Enter a valid https:// URL.</span>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-ink block">Textarea</label>
-              <Textarea rows={2} placeholder="Paste brand facts..." />
+              <label htmlFor="sg-textarea" className="text-xs font-medium text-ink block">Textarea</label>
+              <Textarea id="sg-textarea" rows={2} placeholder="Paste brand facts..." />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-ink block">Select</label>
-              <Select defaultValue="gemini">
+              <label htmlFor="sg-select" className="text-xs font-medium text-ink block">Select</label>
+              <Select id="sg-select" defaultValue="gemini">
                 <option value="gemini">Gemini 3.1 Flash-Lite</option>
                 <option value="static">Static Audit Only</option>
               </Select>
@@ -114,9 +114,10 @@ export const StyleguidePage: React.FC = () => {
                   type="button"
                   role="switch"
                   aria-checked={switchOn}
+                  aria-label="Toggle sample switch"
                   onClick={() => setSwitchOn((v) => !v)}
                   className={`inline-flex items-center h-5 w-9 rounded-full border transition-colors px-0.5 cursor-pointer ${
-                    switchOn ? 'bg-signal border-signal justify-end' : 'bg-subtle border-line justify-start'
+                    switchOn ? 'bg-signal-fill border-signal-fill justify-end' : 'bg-subtle border-line justify-start'
                   }`}
                 >
                   <span className="w-3.5 h-3.5 rounded-full bg-surface" />

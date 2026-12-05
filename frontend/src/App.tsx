@@ -222,7 +222,7 @@ function CitelineWorkspace() {
               <button
                 type="button"
                 onClick={() => setByokOpen(false)}
-                className="px-3 py-1.5 rounded-md bg-signal text-surface text-xs font-medium hover:bg-signal-hover cursor-pointer"
+                className="px-3 py-1.5 rounded-md bg-signal-fill text-surface text-xs font-medium hover:bg-signal-hover cursor-pointer"
               >
                 Save Locally
               </button>

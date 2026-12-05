@@ -304,7 +304,7 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ onComplete }) =>
             onClick={() =>
               setState((s) => ({ ...s, step: Math.min(3, s.step + 1) as 1 | 2 | 3 }))
             }
-            className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-md bg-signal text-surface text-xs font-medium hover:bg-signal-hover cursor-pointer"
+            className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-md bg-signal-fill text-surface text-xs font-medium hover:bg-signal-hover cursor-pointer"
           >
             <span>Continue</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -313,7 +313,7 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ onComplete }) =>
           <button
             type="button"
             onClick={handleFinish}
-            className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-md bg-signal text-surface text-xs font-medium hover:bg-signal-hover cursor-pointer"
+            className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-md bg-signal-fill text-surface text-xs font-medium hover:bg-signal-hover cursor-pointer"
           >
             <Check className="w-3.5 h-3.5" />
             <span>Finish &amp; Go to Overview</span>

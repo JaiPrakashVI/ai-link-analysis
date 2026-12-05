@@ -109,7 +109,7 @@ export const LoginPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full flex items-center justify-center space-x-1.5 px-4 py-2 rounded-md bg-signal text-surface text-xs font-medium hover:bg-signal-hover disabled:opacity-60 cursor-pointer"
+                className="w-full flex items-center justify-center space-x-1.5 px-4 py-2 rounded-md bg-signal-fill text-surface text-xs font-medium hover:bg-signal-hover disabled:opacity-60 cursor-pointer"
               >
                 <span>{submitting ? 'Sending link...' : 'Send magic link'}</span>
                 <ArrowRight className="w-3.5 h-3.5 stroke-[1.75]" />

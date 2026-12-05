@@ -135,7 +135,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         </div>
         <button
           type="submit"
-          className="inline-flex items-center justify-center space-x-1.5 px-4 py-2 rounded-md bg-signal text-surface text-xs font-medium hover:bg-signal-hover transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center space-x-1.5 px-4 py-2 rounded-md bg-signal-fill text-surface text-xs font-medium hover:bg-signal-hover transition-colors cursor-pointer"
         >
           <span>Check AI Readiness</span>
           <ArrowRight className="w-3.5 h-3.5 stroke-[1.75]" />
@@ -157,7 +157,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <button
             type="button"
             onClick={onNavigateFix}
-            className="text-xs font-medium text-signal hover:underline self-start sm:self-auto cursor-pointer"
+            className="text-xs font-medium text-signal-text hover:underline self-start sm:self-auto cursor-pointer"
           >
             Preview Fix templates →
           </button>
