@@ -21,6 +21,18 @@ class Settings(BaseSettings):
         default="",
         description="Google Gemini API key for LLM structured generations",
     )
+    SUPABASE_URL: str = Field(
+        default="",
+        description="Supabase project URL (used for JWKS verification)",
+    )
+    SUPABASE_JWT_SECRET: str = Field(
+        default="",
+        description="Supabase JWT secret for HS256 token verification (backend-only)",
+    )
+    SUPABASE_SERVICE_ROLE_KEY: str = Field(
+        default="",
+        description="Supabase service role key (strictly backend-only, never exposed to frontend)",
+    )
 
     # Server Bind Configuration
     APP_HOST: str = Field(default="0.0.0.0", description="Host binding IP")

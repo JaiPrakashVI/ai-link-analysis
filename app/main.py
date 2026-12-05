@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 import uvicorn
 
 from app.config import get_settings
+from app.auth import AuthenticatedUser, get_current_user
 from app.schemas import (
     ErrorResponse,
     HealthResponse,
@@ -191,6 +192,19 @@ async def health_check(
         version="1.0.0",
         cache_entries=cache_count,
     )
+
+
+@app.get(
+    "/me",
+    response_model=AuthenticatedUser,
+    summary="Return the currently authenticated Supabase user",
+    tags=["Auth"],
+)
+async def read_current_user(
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> AuthenticatedUser:
+    """Verify the caller's Supabase JWT and return basic user identity."""
+    return user
 
 
 @app.post(

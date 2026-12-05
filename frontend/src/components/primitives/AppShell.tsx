@@ -12,8 +12,11 @@ import {
   KeyRound,
   User,
   Share2,
+  LogIn,
+  LogOut,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useAuth } from '../../context/AuthContext';
 
 export interface AppShellProps {
   children: React.ReactNode;
@@ -55,6 +58,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   onExportShare,
 }) => {
   const [profileOpen, setProfileOpen] = useState(false);
+  const { user, signOut } = useAuth();
 
   return (
     <div className="min-h-screen flex flex-col bg-paper text-ink">
@@ -170,9 +174,11 @@ export const AppShell: React.FC<AppShellProps> = ({
             {profileOpen && (
               <div className="absolute right-0 mt-1.5 w-64 bg-surface border border-line rounded-lg p-2 z-50">
                 <div className="px-2.5 py-2 border-b border-line mb-1">
-                  <div className="text-xs font-semibold text-ink">Guest Workspace</div>
+                  <div className="text-xs font-semibold text-ink truncate">
+                    {user ? user.email : 'Guest Workspace'}
+                  </div>
                   <div className="text-[11px] text-muted">
-                    No signup required for static audits
+                    {user ? 'Signed in' : 'No signup required for static audits'}
                   </div>
                 </div>
 
@@ -198,6 +204,31 @@ export const AppShell: React.FC<AppShellProps> = ({
                   <Coffee className="w-3.5 h-3.5 text-signal stroke-[1.5]" />
                   <span>Support Citeline (Buy Me a Coffee)</span>
                 </a>
+
+                <div className="border-t border-line mt-1 pt-1">
+                  {user ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        void signOut();
+                      }}
+                      className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-md text-xs text-ink hover:bg-subtle transition-colors cursor-pointer text-left"
+                    >
+                      <LogOut className="w-3.5 h-3.5 text-muted stroke-[1.5]" />
+                      <span>Sign out</span>
+                    </button>
+                  ) : (
+                    <NavLink
+                      to="/login"
+                      onClick={() => setProfileOpen(false)}
+                      className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-md text-xs text-ink hover:bg-subtle transition-colors"
+                    >
+                      <LogIn className="w-3.5 h-3.5 text-signal stroke-[1.5]" />
+                      <span>Sign in</span>
+                    </NavLink>
+                  )}
+                </div>
               </div>
             )}
           </div>

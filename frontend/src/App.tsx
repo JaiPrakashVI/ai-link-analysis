@@ -6,6 +6,9 @@ import {
   MeasurementDrawer,
   type MeasurementSpec,
 } from './components/primitives/MeasurementDrawer';
+import { AuthProvider } from './context/AuthContext';
+import { ProtectedRoute } from './components/auth/ProtectedRoute';
+import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PromptsPage } from './pages/PromptsPage';
 import { SourcesPage } from './pages/SourcesPage';
@@ -95,30 +98,48 @@ function CitelineWorkspace() {
           <Route
             path="/prompts"
             element={
-              <PromptsPage
-                onInspectMeasurement={setMeasurementSpec}
-                onOpenByokModal={() => setByokOpen(true)}
-              />
+              <ProtectedRoute>
+                <PromptsPage
+                  onInspectMeasurement={setMeasurementSpec}
+                  onOpenByokModal={() => setByokOpen(true)}
+                />
+              </ProtectedRoute>
             }
           />
-          <Route path="/sources" element={<SourcesPage />} />
-          <Route path="/fix" element={<FixPage />} />
+          <Route
+            path="/sources"
+            element={
+              <ProtectedRoute>
+                <SourcesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/fix"
+            element={
+              <ProtectedRoute>
+                <FixPage />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/audit"
             element={
-              <AuditPage
-                onInspectMeasurement={setMeasurementSpec}
-                onExportShare={() => {
-                  const payload = { domain: activeDomain, engine, dateWindow, exportedAt: new Date().toISOString() };
-                  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = `citeline-${activeDomain}-summary.json`;
-                  a.click();
-                  URL.revokeObjectURL(url);
-                }}
-              />
+              <ProtectedRoute>
+                <AuditPage
+                  onInspectMeasurement={setMeasurementSpec}
+                  onExportShare={() => {
+                    const payload = { domain: activeDomain, engine, dateWindow, exportedAt: new Date().toISOString() };
+                    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `citeline-${activeDomain}-summary.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                />
+              </ProtectedRoute>
             }
           />
         </Routes>
@@ -200,8 +221,13 @@ function CitelineWorkspace() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <CitelineWorkspace />
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/*" element={<CitelineWorkspace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
