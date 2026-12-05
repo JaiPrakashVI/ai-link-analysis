@@ -1,0 +1,49 @@
+:root {
+  color-scheme: light;
+
+  /* Editorial Instrument — v1 Light Tokens (design-system.md) */
+  --bg-paper: #F5F2EA;
+  --bg-surface: #FBF9F4;
+  --bg-subtle: #EDE9DE;
+  --text-ink: #16150F;
+  --text-muted: #6B675C;
+  --border-line: #D9D4C7;
+  --border-strong: #C4BEB0;
+
+  /* Signal & Semantic Status */
+  --accent-signal: #E8471C;
+  --accent-signal-hover: #CF3C14;
+  --status-good: #3E6B4A;
+  --status-good-bg: #E8F0EA;
+  --status-watch: #B7791F;
+  --status-watch-bg: #F6EEDD;
+
+  /* Typography */
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Motion */
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 140ms;
+  --duration-base: 180ms;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-display {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
