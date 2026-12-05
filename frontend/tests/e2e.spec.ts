@@ -234,4 +234,166 @@ test.describe('Citeline Prompt 2 QA: Landing Scan, Result Page, Workspace Audit,
     await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toBeVisible();
     await page.screenshot({ path: path.join(SCREENS_DIR, 'overview-light-mobile.png'), fullPage: true });
   });
+
+  test('measurement overview chart, prompts table, verbatim drawer, BYOK modal & axe', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    await page.route('**/quota', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          user_id: 'u1',
+          daily_used: 3,
+          daily_limit: 10,
+          daily_remaining: 7,
+          weekly_used: 6,
+          weekly_limit: 25,
+          weekly_remaining: 19,
+          global_daily_used: 12,
+          global_daily_limit: 250,
+          global_daily_remaining: 238,
+          resets_at_utc: '2026-12-07T08:00:00Z',
+          resets_at_pacific: '2026-12-07 00:00 PST',
+          byok_active: false,
+        }),
+      });
+    });
+
+    await page.route('**/api/byok', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ configured: false }),
+      });
+    });
+
+    await page.route('**/api/measure/overview', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          total_prompts: 1,
+          total_runs: 10,
+          mentioned: { k: 6, n: 10, rate: 0.6, ci_low: 0.3127, ci_high: 0.8318, enough_data: true, runs_needed: 0, plain_text: 'Mentioned in 6 of 10 runs (about 31% to 83%).' },
+          recommended: { k: 4, n: 10, rate: 0.4, ci_low: 0.1682, ci_high: 0.6873, enough_data: true, runs_needed: 0, plain_text: 'Recommended in 4 of 10 runs (about 17% to 69%).' },
+          cited: { k: 0, n: 10, rate: 0.0, ci_low: 0.0, ci_high: 0.2775, enough_data: true, runs_needed: 0, plain_text: 'Cited in 0 of 10 runs (about 0% to 28%).' },
+          trend: [
+            { week: '2026-W48', n: 5, mentioned_k: 2, rate_pct: 40, ci_low_pct: 11.8, ci_high_pct: 76.9, within_noise: true },
+            { week: '2026-W49', n: 5, mentioned_k: 4, rate_pct: 80, ci_low_pct: 37.6, ci_high_pct: 96.4, within_noise: true },
+          ],
+          competitors: [{ name: 'Peec AI', mentions: 5 }, { name: 'Otterly.AI', mentions: 3 }],
+          measurement_meta: {
+            engine: 'gemini',
+            model_ids: ['gemini-3.1-flash-lite'],
+            modes: ['model_knowledge'],
+            honesty_note: 'Measured via API; may differ from the consumer ChatGPT/Perplexity apps.',
+          },
+        }),
+      });
+    });
+
+    await page.route('**/api/measure/prompts', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              id: 'p-1',
+              domain: 'crest.dxora.com',
+              brand_name: 'Crest',
+              aliases: ['Crest'],
+              competitors: ['Peec AI'],
+              prompt_text: 'Best lightweight AI readiness checker for indie founders?',
+              region: 'Global',
+              mode: 'model_knowledge',
+              is_private: true,
+              run_count: 10,
+              mentioned: { k: 6, n: 10, rate: 0.6, ci_low: 0.31, ci_high: 0.83, enough_data: true, runs_needed: 0, plain_text: 'Mentioned in 6 of 10 runs.' },
+              recommended: { k: 4, n: 10, rate: 0.4, ci_low: 0.17, ci_high: 0.69, enough_data: true, runs_needed: 0, plain_text: 'Recommended in 4 of 10 runs.' },
+              cited: { k: 0, n: 10, rate: 0, ci_low: 0, ci_high: 0.28, enough_data: true, runs_needed: 0, plain_text: 'Cited in 0 of 10 runs.' },
+              last_run_at: '2026-12-06T00:00:00Z',
+              job_status: 'done',
+              job_reason: '',
+            },
+          ],
+        }),
+      });
+    });
+
+    await page.route('**/api/measure/prompts/p-1/runs', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              id: 'r-1',
+              prompt_id: 'p-1',
+              engine: 'gemini',
+              model_id: 'gemini-3.1-flash-lite',
+              mode: 'model_knowledge',
+              region: 'Global',
+              iso_week: '2026-W49',
+              run_number: 1,
+              raw_answer: '1. Crest is a great free option for indie founders.\n2. Peec AI is another alternative.',
+              citations: [],
+              grounded: false,
+              extraction: {
+                mentioned: true,
+                recommended: true,
+                recommendation_is_heuristic: true,
+                cited: false,
+                first_mention_position: 2,
+                sentiment: 'positive',
+                sentiment_quote: 'Crest is a great free option for indie founders.',
+                matched_aliases: ['Crest'],
+                competitor_mentions: { 'Peec AI': 1 },
+                cited_domains: [],
+              },
+              reused_from_cache: false,
+              used_byok: false,
+              latency_ms: 820,
+              created_at: '2026-12-06T00:00:00Z',
+            },
+          ],
+        }),
+      });
+    });
+
+    // Sign in
+    await page.goto('/overview');
+    await page.getByPlaceholder('you@yoursite.com').fill('founder@citeline.test');
+    await page.getByRole('button', { name: /send magic link/i }).click();
+    await expect(page).toHaveURL(/\/overview/);
+    await expect(page.getByText('60%')).toBeVisible();
+
+    const overviewAxe = await new AxeBuilder({ page }).analyze();
+    expect(overviewAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+    await page.screenshot({ path: path.join(SCREENS_DIR, 'overview-measure-light-desktop.png'), fullPage: true });
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    await page.screenshot({ path: path.join(SCREENS_DIR, 'overview-measure-dark-desktop.png'), fullPage: true });
+    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
+
+    // Prompts page + Verbatim Answer Drawer
+    await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Prompts' }).click();
+    await expect(page.getByText('Best lightweight AI readiness checker for indie founders?')).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENS_DIR, 'prompts-light-desktop.png'), fullPage: true });
+
+    await page.getByRole('button', { name: /Answers/i }).click();
+    await expect(page.getByRole('dialog', { name: /Verbatim answer inspector/i })).toBeVisible();
+    await expect(page.getByText(/Crest is a great free option/i).first()).toBeVisible();
+    await page.screenshot({ path: path.join(SCREENS_DIR, 'prompts-drawer-light-desktop.png'), fullPage: true });
+    await page.getByRole('button', { name: /Close answer drawer/i }).click();
+
+    // BYOK Modal
+    await page.getByRole('button', { name: /Use your own key \(BYOK\)/i }).click();
+    await expect(page.getByRole('dialog', { name: /Bring Your Own Gemini API Key/i })).toBeVisible();
+    await page.getByRole('button', { name: /Cancel/i }).click();
+
+    // Mobile Prompts screenshot
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: path.join(SCREENS_DIR, 'prompts-light-mobile.png'), fullPage: true });
+  });
 });

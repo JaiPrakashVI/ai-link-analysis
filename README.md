@@ -162,7 +162,8 @@ npm run dev
 - Public Landing Scan: `/` (zero-LLM static audit via `/api/audit`)
 - Public Result Page: `/r/:id` (`noindex`, share card PNG at `/api/audit/:id/card.png`)
 - Protected Workspace: `/overview`, `/prompts`, `/sources`, `/fix`, `/audit`, `/onboarding`
-- Optional backend env var: `PAGESPEED_API_KEY` (skipped cleanly when unset)
+- Optional backend env vars: `PAGESPEED_API_KEY`, `BYOK_ENCRYPTION_KEY`, `CRON_TICK_SECRET`, `HOSTED_DAILY_QUOTA`, `USER_DAILY_QUOTA`
+- External cron setup for `POST /internal/tick` documented in `docs/measurement/scheduling.md`
 
 ### 4. Run Citeline Frontend & QA Suite
 ```bash

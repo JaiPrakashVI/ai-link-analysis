@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0] - 2026-12-06 — Measurement Engine, Quota Scheduler, Confidence Bands & BYOK (`feat/measurement-engine`)
+### Added
+- **Provider Adapters (`app/providers/`):** `GeminiAdapter` (`httpx`, `x-goog-api-key` header, dynamic `v1beta/models` discovery, `tenacity` RPM/transient retries, `MODEL_NOT_FOUND` fallback) and `OpenAICompatibleAdapter` (BYOK).
+- **Quota & Idempotent Tick (`app/quota/`, `app/jobs/`):** Per-`(provider, model_id)` RPM token buckets, daily RPD counters resetting at `00:00 America/Los_Angeles` (DST-safe), per-user daily/weekly allowances, `sha256` ISO-week cache with private prompt isolation, `GET /quota`, and `POST /internal/tick`.
+- **Extraction, Stats & BYOK (`app/measure/`):** Deterministic Mentioned/Recommended(heuristic)/Cited(grounded-only)/Sentiment-quote extraction, stdlib Wilson 95% intervals + minimum-$n$ & noise-gating, and AES-256-GCM BYOK encryption (`/api/byok`).
+- **Frontend Measurement UI:** Upgraded `OverviewPage.tsx` (Recharts 95% Wilson confidence band + competitor panel), `PromptsPage.tsx` (CRUD, Run now, deferred states), `AnswerDrawer.tsx` (verbatim highlights + ChatGPT/Perplexity/Gemini link-outs), and live `/quota` + BYOK modal in `App.tsx`.
+- **Migration, Probe & Docs:** Added `supabase/migrations/0003_measurement.sql`, `scripts/probe_measurement_key.py` (unexecuted until owner confirms), 3 new skills, and `docs/measurement/`.
+
 ## [0.3.0] - 2026-12-06 — Free Static Audit Engine, Landing Scan & Deterministic Fixes (`feat/audit-engine`)
 ### Added
 - **Zero-LLM Static Audit Engine (`app/audit/`):** SSRF-safe fetcher (`fetcher.py` with DNS/IP validation, 5-redirect hop re-validation, 2 MB cap, 10s timeout, `Protego` `robots.txt` check, and paste-HTML fallback), 8 deterministic checks (`checks.py` + `crawlers.json`), 24h URL cache, `slowapi` rate limiting, honeypot trap, SSE progress stream, and `1200x630` Pillow PNG share card (`card.py`).

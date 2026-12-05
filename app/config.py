@@ -42,6 +42,34 @@ class Settings(BaseSettings):
         ge=0,
         description="24-hour cache TTL for static site audits",
     )
+    BYOK_ENCRYPTION_KEY: str = Field(
+        default="",
+        description="Base64-encoded 32-byte key for AES-256-GCM BYOK encryption",
+    )
+    CRON_TICK_SECRET: str = Field(
+        default="",
+        description="Bearer secret for authenticated POST /internal/tick cron runner",
+    )
+    HOSTED_DAILY_QUOTA: int = Field(
+        default=250,
+        ge=1,
+        description="Global hosted daily RPD budget (configured from env, never hardcoded)",
+    )
+    HOSTED_RPM_LIMIT: int = Field(
+        default=15,
+        ge=1,
+        description="Global hosted per-minute RPM limit",
+    )
+    USER_DAILY_QUOTA: int = Field(
+        default=10,
+        ge=1,
+        description="Per-user daily hosted prompt run allowance",
+    )
+    USER_WEEKLY_QUOTA: int = Field(
+        default=25,
+        ge=1,
+        description="Per-user weekly hosted prompt run allowance",
+    )
 
     # Server Bind Configuration
     APP_HOST: str = Field(default="0.0.0.0", description="Host binding IP")
