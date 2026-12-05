@@ -104,3 +104,157 @@ create table if not exists public.shipped_events (
 create index if not exists idx_runs_prompt_week on public.runs (prompt_id, iso_week);
 create index if not exists idx_citations_domain on public.citations (cited_domain);
 create index if not exists idx_audits_domain_created on public.audits (domain_id, created_at desc);
+
+-- ==============================================================================
+-- Row Level Security (RLS): Owner-Only Policies (No anon access)
+-- Public result pages are served by the FastAPI backend via unguessable IDs.
+-- ==============================================================================
+
+alter table public.workspaces enable row level security;
+alter table public.domains enable row level security;
+alter table public.audits enable row level security;
+alter table public.prompts enable row level security;
+alter table public.runs enable row level security;
+alter table public.citations enable row level security;
+alter table public.fixes enable row level security;
+alter table public.shipped_events enable row level security;
+
+-- Revoke direct anonymous access across all tables
+revoke all on public.workspaces, public.domains, public.audits, public.prompts,
+  public.runs, public.citations, public.fixes, public.shipped_events from anon;
+
+-- Workspaces: owner only
+create policy "workspaces_owner_all" on public.workspaces
+  for all to authenticated
+  using (owner_id = auth.uid())
+  with check (owner_id = auth.uid());
+
+-- Domains: owner of parent workspace
+create policy "domains_owner_all" on public.domains
+  for all to authenticated
+  using (
+    exists (
+      select 1 from public.workspaces w
+      where w.id = domains.workspace_id and w.owner_id = auth.uid()
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.workspaces w
+      where w.id = domains.workspace_id and w.owner_id = auth.uid()
+    )
+  );
+
+-- Audits: owner of parent domain's workspace (no anon access)
+create policy "audits_owner_all" on public.audits
+  for all to authenticated
+  using (
+    exists (
+      select 1 from public.domains d
+      join public.workspaces w on w.id = d.workspace_id
+      where d.id = audits.domain_id and w.owner_id = auth.uid()
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.domains d
+      join public.workspaces w on w.id = d.workspace_id
+      where d.id = audits.domain_id and w.owner_id = auth.uid()
+    )
+  );
+
+-- Prompts: owner of parent domain's workspace
+create policy "prompts_owner_all" on public.prompts
+  for all to authenticated
+  using (
+    exists (
+      select 1 from public.domains d
+      join public.workspaces w on w.id = d.workspace_id
+      where d.id = prompts.domain_id and w.owner_id = auth.uid()
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.domains d
+      join public.workspaces w on w.id = d.workspace_id
+      where d.id = prompts.domain_id and w.owner_id = auth.uid()
+    )
+  );
+
+-- Runs: owner of parent prompt's workspace
+create policy "runs_owner_all" on public.runs
+  for all to authenticated
+  using (
+    exists (
+      select 1 from public.prompts p
+      join public.domains d on d.id = p.domain_id
+      join public.workspaces w on w.id = d.workspace_id
+      where p.id = runs.prompt_id and w.owner_id = auth.uid()
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.prompts p
+      join public.domains d on d.id = p.domain_id
+      join public.workspaces w on w.id = d.workspace_id
+      where p.id = runs.prompt_id and w.owner_id = auth.uid()
+    )
+  );
+
+-- Citations: owner of parent run's workspace
+create policy "citations_owner_all" on public.citations
+  for all to authenticated
+  using (
+    exists (
+      select 1 from public.runs r
+      join public.prompts p on p.id = r.prompt_id
+      join public.domains d on d.id = p.domain_id
+      join public.workspaces w on w.id = d.workspace_id
+      where r.id = citations.run_id and w.owner_id = auth.uid()
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.runs r
+      join public.prompts p on p.id = r.prompt_id
+      join public.domains d on d.id = p.domain_id
+      join public.workspaces w on w.id = d.workspace_id
+      where r.id = citations.run_id and w.owner_id = auth.uid()
+    )
+  );
+
+-- Fixes: owner of parent domain's workspace
+create policy "fixes_owner_all" on public.fixes
+  for all to authenticated
+  using (
+    exists (
+      select 1 from public.domains d
+      join public.workspaces w on w.id = d.workspace_id
+      where d.id = fixes.domain_id and w.owner_id = auth.uid()
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.domains d
+      join public.workspaces w on w.id = d.workspace_id
+      where d.id = fixes.domain_id and w.owner_id = auth.uid()
+    )
+  );
+
+-- Shipped Events: owner of parent domain's workspace
+create policy "shipped_events_owner_all" on public.shipped_events
+  for all to authenticated
+  using (
+    exists (
+      select 1 from public.domains d
+      join public.workspaces w on w.id = d.workspace_id
+      where d.id = shipped_events.domain_id and w.owner_id = auth.uid()
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.domains d
+      join public.workspaces w on w.id = d.workspace_id
+      where d.id = shipped_events.domain_id and w.owner_id = auth.uid()
+    )
+  );
