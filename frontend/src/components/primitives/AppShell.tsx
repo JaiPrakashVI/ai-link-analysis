@@ -5,12 +5,13 @@ import {
   MessageSquareText,
   Link2,
   Wrench,
-  FileText,
+  ClipboardCheck,
   Command,
   ChevronDown,
   Coffee,
   KeyRound,
   User,
+  Share2,
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -27,6 +28,7 @@ export interface AppShellProps {
   freeChecksLimit: number;
   onOpenCommandPalette: () => void;
   onOpenByokModal?: () => void;
+  onExportShare?: () => void;
 }
 
 const NAV_ITEMS = [
@@ -34,7 +36,7 @@ const NAV_ITEMS = [
   { to: '/prompts', label: 'Prompts', icon: MessageSquareText },
   { to: '/sources', label: 'Sources', icon: Link2 },
   { to: '/fix', label: 'Fix', icon: Wrench },
-  { to: '/reports', label: 'Reports', icon: FileText },
+  { to: '/audit', label: 'Audit', icon: ClipboardCheck },
 ] as const;
 
 export const AppShell: React.FC<AppShellProps> = ({
@@ -50,6 +52,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   freeChecksLimit,
   onOpenCommandPalette,
   onOpenByokModal,
+  onExportShare,
 }) => {
   const [profileOpen, setProfileOpen] = useState(false);
 
@@ -130,6 +133,17 @@ export const AppShell: React.FC<AppShellProps> = ({
               {freeChecksLeft}/{freeChecksLimit} free checks left today · resets midnight PT
             </span>
           </div>
+
+          {/* Share / Export button */}
+          <button
+            type="button"
+            onClick={onExportShare}
+            className="hidden sm:inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-paper border border-line text-xs text-ink hover:border-line-strong transition-colors cursor-pointer"
+            title="Share or export current summary"
+          >
+            <Share2 className="w-3.5 h-3.5 text-muted stroke-[1.5]" />
+            <span>Share / Export</span>
+          </button>
 
           {/* Cmd+K Trigger */}
           <button

@@ -10,7 +10,7 @@ import { OverviewPage } from './pages/OverviewPage';
 import { PromptsPage } from './pages/PromptsPage';
 import { SourcesPage } from './pages/SourcesPage';
 import { FixPage } from './pages/FixPage';
-import { ReportsPage } from './pages/ReportsPage';
+import { AuditPage } from './pages/AuditPage';
 import { X, KeyRound } from 'lucide-react';
 
 function CitelineWorkspace() {
@@ -43,7 +43,7 @@ function CitelineWorkspace() {
     { id: 'nav-prompts', group: 'Navigate', label: 'Prompts', hint: 'Mentioned · Cited', onSelect: () => navigate('/prompts') },
     { id: 'nav-sources', group: 'Navigate', label: 'Sources', hint: 'Source Stack', onSelect: () => navigate('/sources') },
     { id: 'nav-fix', group: 'Navigate', label: 'Fix', hint: 'Snippets & Schema', onSelect: () => navigate('/fix') },
-    { id: 'nav-reports', group: 'Navigate', label: 'Reports', hint: 'Exports & Cards', onSelect: () => navigate('/reports') },
+    { id: 'nav-audit', group: 'Navigate', label: 'Audit', hint: 'Readiness & Rubric', onSelect: () => navigate('/audit') },
     { id: 'dom-crest', group: 'Domains', label: 'Switch to crest.dxora.com', onSelect: () => setActiveDomain('crest.dxora.com') },
     { id: 'act-byok', group: 'Actions', label: 'Configure BYO Gemini API Key', onSelect: () => setByokOpen(true) },
     {
@@ -78,6 +78,7 @@ function CitelineWorkspace() {
         freeChecksLimit={10}
         onOpenCommandPalette={() => setPaletteOpen(true)}
         onOpenByokModal={() => setByokOpen(true)}
+        onExportShare={() => navigate('/audit')}
       >
         <Routes>
           <Route
@@ -102,7 +103,24 @@ function CitelineWorkspace() {
           />
           <Route path="/sources" element={<SourcesPage />} />
           <Route path="/fix" element={<FixPage />} />
-          <Route path="/reports" element={<ReportsPage />} />
+          <Route
+            path="/audit"
+            element={
+              <AuditPage
+                onInspectMeasurement={setMeasurementSpec}
+                onExportShare={() => {
+                  const payload = { domain: activeDomain, engine, dateWindow, exportedAt: new Date().toISOString() };
+                  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `citeline-${activeDomain}-summary.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+              />
+            }
+          />
         </Routes>
       </AppShell>
 
