@@ -12,10 +12,13 @@
 
   /* Signal & Semantic Status */
   --accent-signal: #E8471C;
-  --accent-signal-hover: #CF3C14;
+  --accent-signal-fill: #CF3C14;
+  --accent-signal-hover: #B3310E;
+  --accent-signal-text: #B3310E;
   --status-good: #3E6B4A;
   --status-good-bg: #E8F0EA;
   --status-watch: #B7791F;
+  --status-watch-text: #7D510D;
   --status-watch-bg: #F6EEDD;
 
   /* Typography */
@@ -27,6 +30,21 @@
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --duration-fast: 140ms;
   --duration-base: 180ms;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-paper: #0F0F0D;
+  --bg-surface: #171714;
+  --bg-subtle: #22211D;
+  --text-ink: #ECE8DC;
+  --text-muted: #A59F91;
+  --border-line: #2B2A25;
+  --border-strong: #3E3C35;
+  --accent-signal: #F06A43;
+  --accent-signal-text: #F06A43;
+  --status-good: #6FA87E;
+  --status-watch-text: #D9A243;
 }
 
 .tabular-nums {

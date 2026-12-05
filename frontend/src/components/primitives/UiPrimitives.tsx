@@ -21,7 +21,7 @@ export const Button: React.FC<ButtonProps> = ({
   const base =
     'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-paper disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
   const variants = {
-    primary: 'bg-signal text-surface hover:bg-signal-hover border border-transparent',
+    primary: 'bg-signal-fill text-surface hover:bg-signal-hover border border-transparent',
     secondary: 'bg-surface text-ink border border-line hover:border-line-strong hover:bg-subtle/50',
     ghost: 'bg-transparent text-muted hover:text-ink hover:bg-subtle border border-transparent',
   };
@@ -99,7 +99,7 @@ export const StatusChip: React.FC<{
 }> = ({ status, label }) => {
   const map = {
     good: { icon: CheckCircle2, cls: 'bg-good-bg text-good border-good-border' },
-    watch: { icon: AlertTriangle, cls: 'bg-watch-bg text-watch border-watch-border' },
+    watch: { icon: AlertTriangle, cls: 'bg-watch-bg text-watch-text border-watch-border' },
     action: { icon: XCircle, cls: 'bg-signal-soft text-signal-text border-signal/30' },
     neutral: { icon: Info, cls: 'bg-subtle text-muted border-line' },
   };

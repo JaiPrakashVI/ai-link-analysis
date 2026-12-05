@@ -16,7 +16,8 @@ export default {
         'line-strong': '#C4BEB0',
         signal: {
           DEFAULT: '#E8471C',
-          hover: '#CF3C14',
+          fill: '#CF3C14',
+          hover: '#B3310E',
           text: '#B3310E',
           soft: '#FAE9E3',
         },
@@ -27,6 +28,7 @@ export default {
         },
         watch: {
           DEFAULT: '#B7791F',
+          text: '#7D510D',
           bg: '#F6EEDD',
           border: '#E5D3AE',
         },
