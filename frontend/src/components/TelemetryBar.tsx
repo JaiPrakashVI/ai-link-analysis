@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { AnalysisMetadata, BrandInfo, LinkAnalysisResponse } from '../types';
+import type { BrandInfo, LinkAnalysisResponse } from '../types';
 import { buildMarkdownReport, type SeoHealthReport } from '../utils/seoScoring';
 import { computeGeoReadiness } from '../utils/geoGenerators';
 import {
@@ -11,7 +11,6 @@ import {
 } from 'lucide-react';
 
 interface TelemetryBarProps {
-  metadata: AnalysisMetadata;
   brand: BrandInfo;
   website: string;
   onRefresh: () => void;
@@ -20,7 +19,6 @@ interface TelemetryBarProps {
 }
 
 export const TelemetryBar: React.FC<TelemetryBarProps> = ({
-  metadata,
   brand,
   website,
   onRefresh,
@@ -29,6 +27,8 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const geo = computeGeoReadiness(fullData);
+  const audit = fullData.technical_seo_audit;
+  const totalIssues = healthReport.criticalCount + healthReport.warningCount;
 
   const handleCopyJson = () => {
     navigator.clipboard.writeText(JSON.stringify(fullData, null, 2));
@@ -91,7 +91,7 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
           <button
             onClick={handleExportMarkdown}
             className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg border border-rail text-xs font-medium text-ink-700 bg-surface hover:bg-subtle transition-colors cursor-pointer"
-            title="Download Markdown Executive Audit Report"
+            title="Download Markdown Audit Report"
           >
             <Download className="w-3.5 h-3.5 text-orange-500" />
             <span>Export .md</span>
@@ -116,7 +116,7 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
         </div>
       </div>
 
-      {/* Connected 4-Column KPI Strip */}
+      {/* Connected 4-Column Product KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-rail bg-surface">
         {/* Cell 1: Technical SEO Health */}
         <div className="px-5 py-3.5">
@@ -153,37 +153,38 @@ export const TelemetryBar: React.FC<TelemetryBarProps> = ({
               <span className="text-xs font-normal text-ink-400">/100</span>
             </span>
             <span className="text-[11px] font-mono text-ink-500 kpi-number">
-              ~{geo.estimatedTokens.toLocaleString()} tok
+              {audit.schema_types_detected.length} schemas
             </span>
           </div>
         </div>
 
-        {/* Cell 3: Model & Latency */}
+        {/* Cell 3: Actionable Issues */}
         <div className="px-5 py-3.5">
           <div className="text-[10px] font-mono uppercase tracking-wider text-ink-400 mb-1">
-            Inference &amp; Cache
+            Actionable Issues
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-sm font-semibold font-mono text-ink-900 truncate">
-              {metadata.model_used}
+            <span className="text-xl font-semibold font-mono text-ink-900 kpi-number">
+              {totalIssues}
             </span>
-            <span className="text-[11px] font-mono text-ink-500 kpi-number flex-shrink-0">
-              {metadata.cached ? 'TTL <5ms' : `${Math.round(metadata.processing_time_ms)}ms`}
+            <span className="text-[11px] font-mono text-ink-500 kpi-number truncate">
+              {healthReport.criticalCount} crit · {healthReport.warningCount} warn
             </span>
           </div>
         </div>
 
-        {/* Cell 4: Tokens & Cost */}
+        {/* Cell 4: Page & Competitive Coverage */}
         <div className="px-5 py-3.5">
           <div className="text-[10px] font-mono uppercase tracking-wider text-ink-400 mb-1">
-            Token &amp; Cost Ledger
+            Signal &amp; Coverage
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-sm font-semibold font-mono text-jade-700 kpi-number">
-              ${metadata.estimated_cost_usd.toFixed(6)}
+            <span className="text-xl font-semibold font-mono text-ink-900 kpi-number">
+              {fullData.analysis.competitor_analysis.competitors.length}
+              <span className="text-xs font-normal text-ink-400 ml-1">peers</span>
             </span>
             <span className="text-[11px] font-mono text-ink-500 kpi-number">
-              {metadata.input_tokens.toLocaleString()} / {metadata.output_tokens.toLocaleString()}
+              {audit.images_with_alt}/{audit.total_images} alt
             </span>
           </div>
         </div>

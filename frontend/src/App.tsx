@@ -256,7 +256,6 @@ export default function App() {
         {data && healthReport && !isLoading && (
           <div className="mt-4">
             <TelemetryBar
-              metadata={data.metadata}
               brand={data.brand}
               website={data.website}
               onRefresh={handleRefresh}
