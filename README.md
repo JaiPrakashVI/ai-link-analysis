@@ -147,11 +147,29 @@ ENVIRONMENT=production
 CACHE_TTL_SECONDS=3600
 ```
 
-### 3. Run Server
+### 3. Run Backend Server
 ```bash
 uvicorn app.main:app --host 0.0.0.0 --port 4000 --reload
 ```
 Access Swagger docs at: [http://localhost:4000/docs](http://localhost:4000/docs)
+
+### 4. Run Citeline Frontend & QA Suite
+```bash
+cd frontend
+npm install --legacy-peer-deps
+npm run dev
+```
+- **Frontend local URL:** [http://localhost:5173](http://localhost:5173) (or `/styleguide` for primitives, `/onboarding` for setup, `/login` for Supabase Auth).
+- **Supabase Env Vars:**
+  - Frontend (`frontend/.env.local`): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (never put `SUPABASE_SERVICE_ROLE_KEY` in `VITE_*`).
+  - Backend (`.env`): `SUPABASE_URL`, `SUPABASE_JWT_SECRET`, and `SUPABASE_SERVICE_ROLE_KEY`.
+- **Database Migration:** Apply `supabase/migrations/0001_initial_schema.sql` to your Supabase Postgres project via the Supabase SQL Editor or `supabase db push`.
+- **Tests & Contrast Audit:**
+  ```bash
+  pytest -v                         # Backend unit & auth tests
+  node scripts/check_contrast.mjs   # WCAG 2.1 contrast check
+  cd frontend && npx playwright test # E2E + axe accessibility checks
+  ```
 
 ---
 

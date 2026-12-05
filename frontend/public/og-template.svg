@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#F5F2EA"/>
+  <rect x="48" y="48" width="1104" height="534" rx="12" fill="#FBF9F4" stroke="#D9D4C7" stroke-width="2"/>
+  <text x="96" y="130" fill="#6B675C" font-family="monospace" font-size="22" letter-spacing="2">AI VISIBILITY &amp; READINESS</text>
+  <text x="96" y="250" fill="#16150F" font-family="Georgia, serif" font-size="96">Citeline</text>
+  <text x="415" y="210" fill="#E8471C" font-family="monospace" font-size="34" font-weight="600">[1]</text>
+  <text x="96" y="330" fill="#5C5C58" font-family="sans-serif" font-size="34">See how AI engines mention, recommend, and cite your site.</text>
+  <rect x="96" y="420" width="280" height="96" rx="8" fill="#F5F2EA" stroke="#D9D4C7" stroke-width="1.5"/>
+  <text x="120" y="458" fill="#6B675C" font-family="monospace" font-size="18">READINESS</text>
+  <text x="120" y="498" fill="#16150F" font-family="Georgia, serif" font-size="38">0–100 Rubric</text>
+  <rect x="400" y="420" width="320" height="96" rx="8" fill="#F5F2EA" stroke="#D9D4C7" stroke-width="1.5"/>
+  <text x="424" y="458" fill="#6B675C" font-family="monospace" font-size="18">CONFIDENCE</text>
+  <text x="424" y="498" fill="#16150F" font-family="Georgia, serif" font-size="38">Wilson Intervals</text>
+</svg>
