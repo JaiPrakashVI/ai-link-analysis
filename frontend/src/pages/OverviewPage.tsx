@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { ArrowRight, Globe, Coffee } from 'lucide-react';
+import { ArrowRight, Globe } from 'lucide-react';
 import { KpiStrip, type KpiCell } from '../components/primitives/KpiStrip';
+import { SupportCard } from '../components/primitives/SupportCard';
 import type { MeasurementSpec } from '../components/primitives/MeasurementDrawer';
 
 interface OverviewPageProps {
   activeDomain: string;
+  freeChecksLeft: number;
+  freeChecksLimit: number;
   onRunStaticCheck: (url: string) => void;
   onInspectMeasurement: (spec: MeasurementSpec) => void;
   onNavigateFix: () => void;
@@ -12,6 +15,8 @@ interface OverviewPageProps {
 
 export const OverviewPage: React.FC<OverviewPageProps> = ({
   activeDomain,
+  freeChecksLeft,
+  freeChecksLimit,
   onRunStaticCheck,
   onInspectMeasurement,
   onNavigateFix,
@@ -191,21 +196,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         </div>
       </div>
 
-      {/* Respectful Donation Footer Card */}
-      <div className="border border-line rounded-lg bg-surface/60 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-        <span className="text-muted">
-          Citeline is free and donation-supported for indie founders, creators, and students. Donations never gate features.
-        </span>
-        <a
-          href="https://www.buymeacoffee.com/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center space-x-1.5 text-ink font-medium hover:text-signal transition-colors flex-shrink-0"
-        >
-          <Coffee className="w-3.5 h-3.5 text-signal stroke-[1.5]" />
-          <span>Buy Me a Coffee</span>
-        </a>
-      </div>
+      {/* Support Card after value moment */}
+      <SupportCard freeChecksLeft={freeChecksLeft} freeChecksLimit={freeChecksLimit} />
     </div>
   );
 };

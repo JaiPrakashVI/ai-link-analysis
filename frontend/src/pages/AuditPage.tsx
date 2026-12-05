@@ -1,13 +1,18 @@
 import React from 'react';
 import { ClipboardCheck, Share2 } from 'lucide-react';
 import type { MeasurementSpec } from '../components/primitives/MeasurementDrawer';
+import { SupportCard } from '../components/primitives/SupportCard';
 
 interface AuditPageProps {
+  freeChecksLeft: number;
+  freeChecksLimit: number;
   onInspectMeasurement: (spec: MeasurementSpec) => void;
   onExportShare: () => void;
 }
 
 export const AuditPage: React.FC<AuditPageProps> = ({
+  freeChecksLeft,
+  freeChecksLimit,
   onInspectMeasurement,
   onExportShare,
 }) => {
@@ -83,6 +88,8 @@ export const AuditPage: React.FC<AuditPageProps> = ({
           </div>
         </div>
       </div>
+
+      <SupportCard freeChecksLeft={freeChecksLeft} freeChecksLimit={freeChecksLimit} />
     </div>
   );
 };

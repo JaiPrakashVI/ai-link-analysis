@@ -195,14 +195,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                 </button>
 
                 <a
-                  href="https://www.buymeacoffee.com/"
+                  href="https://buymeatea.in/jaiprakash"
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => setProfileOpen(false)}
                   className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-md text-xs text-ink hover:bg-subtle transition-colors"
                 >
                   <Coffee className="w-3.5 h-3.5 text-signal stroke-[1.5]" />
-                  <span>Support Citeline (Buy Me a Coffee)</span>
+                  <span>Support via Buy Me a Tea</span>
                 </a>
 
                 <div className="border-t border-line mt-1 pt-1">

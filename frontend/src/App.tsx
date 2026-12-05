@@ -91,6 +91,8 @@ function CitelineWorkspace() {
             element={
               <OverviewPage
                 activeDomain={activeDomain}
+                freeChecksLeft={freeChecksLeft}
+                freeChecksLimit={10}
                 onRunStaticCheck={handleRunStaticCheck}
                 onInspectMeasurement={setMeasurementSpec}
                 onNavigateFix={() => navigate('/fix')}
@@ -137,6 +139,8 @@ function CitelineWorkspace() {
             element={
               <ProtectedRoute>
                 <AuditPage
+                  freeChecksLeft={freeChecksLeft}
+                  freeChecksLimit={10}
                   onInspectMeasurement={setMeasurementSpec}
                   onExportShare={() => {
                     const payload = { domain: activeDomain, engine, dateWindow, exportedAt: new Date().toISOString() };
