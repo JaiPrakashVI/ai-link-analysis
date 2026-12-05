@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import type { CompetitorAnalysis } from '../types';
-import { ShieldCheck, Target, CheckCircle2, XCircle, Info, Sparkles, LayoutGrid, Table2 } from 'lucide-react';
+import { ShieldCheck, Target, CheckCircle2, XCircle, Info, ArrowUpRight, LayoutGrid, Table2 } from 'lucide-react';
 
 interface CompetitorsTabProps {
   data: CompetitorAnalysis;
@@ -223,7 +223,7 @@ export const CompetitorsTab: React.FC<CompetitorsTabProps> = ({ data }) => {
         {/* Opportunities */}
         <div className="bg-white rounded-2xl border border-ink-200/90 p-6 shadow-subtle">
           <h4 className="text-sm font-bold text-ink-900 mb-4 flex items-center space-x-2">
-            <Sparkles className="w-4 h-4 text-orange-500" />
+            <ArrowUpRight className="w-4 h-4 text-orange-500" />
             <span>High-Impact Market Opportunities</span>
           </h4>
           <div className="space-y-2.5">
