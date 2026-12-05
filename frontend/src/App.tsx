@@ -9,6 +9,7 @@ import {
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { LoginPage } from './pages/LoginPage';
+import { OnboardingPage } from './pages/OnboardingPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PromptsPage } from './pages/PromptsPage';
 import { SourcesPage } from './pages/SourcesPage';
@@ -48,6 +49,7 @@ function CitelineWorkspace() {
     { id: 'nav-fix', group: 'Navigate', label: 'Fix', hint: 'Snippets & Schema', onSelect: () => navigate('/fix') },
     { id: 'nav-audit', group: 'Navigate', label: 'Audit', hint: 'Readiness & Rubric', onSelect: () => navigate('/audit') },
     { id: 'dom-crest', group: 'Domains', label: 'Switch to crest.dxora.com', onSelect: () => setActiveDomain('crest.dxora.com') },
+    { id: 'act-onboard', group: 'Actions', label: 'Run 3-Step Onboarding Setup', onSelect: () => navigate('/onboarding') },
     { id: 'act-byok', group: 'Actions', label: 'Configure BYO Gemini API Key', onSelect: () => setByokOpen(true) },
     {
       id: 'act-measure',
@@ -93,6 +95,14 @@ function CitelineWorkspace() {
                 onInspectMeasurement={setMeasurementSpec}
                 onNavigateFix={() => navigate('/fix')}
               />
+            }
+          />
+          <Route
+            path="/onboarding"
+            element={
+              <ProtectedRoute>
+                <OnboardingPage onComplete={handleRunStaticCheck} />
+              </ProtectedRoute>
             }
           />
           <Route
