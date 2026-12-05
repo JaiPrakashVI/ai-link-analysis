@@ -1,6 +1,6 @@
 """
-Measurement service, cache, idempotent job queue, and /internal/tick runner.
-Jobs are deferred on DAILY_LIMIT and never dropped.
+Measurement service, repository-backed persistence, cache, idempotent job queue,
+and Top 3 Actions / honest Not-Measured aggregation.
 """
 
 from __future__ import annotations
@@ -10,14 +10,24 @@ import logging
 import re
 import secrets
 import time
-from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 import orjson
 
+from app.audit.service import get_audit_service
+from app.config import get_settings
 from app.measure.byok import decrypt_api_key, encrypt_api_key, mask_api_key
 from app.measure.extractor import extract_run_metrics
+from app.measure.repository import (
+    InMemoryMeasurementRepository,
+    MeasurementRepository,
+    MeasurementRunRecord,
+    PostgresMeasurementRepository,
+    ScheduledJobRecord,
+    StoredByokRecord,
+    TrackedPromptRecord,
+)
 from app.measure.stats import intervals_overlap, summarize_rate, wilson_interval
 from app.providers.base import ProviderAdapter, ProviderError, ProviderErrorCode, RunMode, RunOptions
 from app.providers.gemini import GeminiAdapter
@@ -56,95 +66,35 @@ def build_cache_key(
     return hashlib.sha256(raw).hexdigest()
 
 
-@dataclass
-class TrackedPrompt:
-    id: str
-    user_id: str
-    domain: str
-    brand_name: str
-    aliases: List[str]
-    competitors: List[str]
-    prompt_text: str
-    region: str = "Global"
-    mode: RunMode = "model_knowledge"
-    is_private: bool = True
-    created_at: str = ""
-
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
-
-@dataclass
-class MeasurementRun:
-    id: str
-    prompt_id: str
-    user_id: str
-    engine: str
-    model_id: str
-    mode: RunMode
-    region: str
-    iso_week: str
-    run_number: int
-    raw_answer: str
-    citations: List[Dict[str, str]]
-    grounded: bool
-    extraction: Dict[str, Any]
-    reused_from_cache: bool
-    used_byok: bool
-    latency_ms: int
-    created_at: str
-
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
-
-@dataclass
-class ScheduledJob:
-    id: str
-    prompt_id: str
-    user_id: str
-    mode: RunMode
-    target_runs: int
-    completed_runs: int = 0
-    status: str = "queued"  # queued | running | done | deferred | failed
-    reason: str = ""
-    created_at: str = ""
-    updated_at: str = ""
-
-    def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
-
-
-@dataclass
-class StoredByokConfig:
-    user_id: str
-    provider: str  # "gemini" | "openai_compatible"
-    encrypted_key: str
-    key_hint: str
-    base_url: str = ""
-    selected_model_id: str = ""
-    updated_at: str = ""
+def _not_measured_cited() -> Dict[str, Any]:
+    return {
+        "k": 0,
+        "n": 0,
+        "rate": None,
+        "ci_low": None,
+        "ci_high": None,
+        "enough_data": False,
+        "runs_needed": 0,
+        "not_measured": True,
+        "plain_text": "Not measured on hosted free runs. Add a BYO key with web search enabled to track live URL citations.",
+    }
 
 
 class MeasurementService:
-    def __init__(self, quota: Optional[QuotaManager] = None) -> None:
-        self.quota = quota or QuotaManager()
-        self._prompts: Dict[str, TrackedPrompt] = {}
-        self._runs: Dict[str, List[MeasurementRun]] = {}  # prompt_id -> [MeasurementRun]
-        self._jobs: Dict[str, ScheduledJob] = {}
-        self._cache: Dict[str, Dict[str, Any]] = {}
-        self._byok: Dict[str, StoredByokConfig] = {}
+    def __init__(
+        self,
+        quota: Optional[QuotaManager] = None,
+        repo: Optional[MeasurementRepository] = None,
+    ) -> None:
+        self.repo: MeasurementRepository = repo or (quota.repo if quota else InMemoryMeasurementRepository())
+        self.quota = quota or QuotaManager(repo=self.repo)
+        self.quota.repo = self.repo
 
-    def clear(self) -> None:
-        self.quota.clear()
-        self._prompts.clear()
-        self._runs.clear()
-        self._jobs.clear()
-        self._cache.clear()
-        self._byok.clear()
+    async def clear(self) -> None:
+        await self.quota.clear()
 
     # --- BYOK management ---
-    def save_byok(
+    async def save_byok(
         self,
         *,
         user_id: str,
@@ -156,16 +106,17 @@ class MeasurementService:
     ) -> Dict[str, Any]:
         encrypted = encrypt_api_key(plaintext_key, encryption_secret)
         hint = mask_api_key(plaintext_key)
-        cfg = StoredByokConfig(
+        now_iso = datetime.now(timezone.utc).isoformat()
+        cfg = StoredByokRecord(
             user_id=user_id,
             provider=provider,
             encrypted_key=encrypted,
             key_hint=hint,
             base_url=base_url,
             selected_model_id=selected_model_id,
-            updated_at=datetime.now(timezone.utc).isoformat(),
+            updated_at=now_iso,
         )
-        self._byok[user_id] = cfg
+        await self.repo.save_byok(cfg)
         logger.info("Saved encrypted BYOK config for user=%s provider=%s hint=%s", user_id, provider, hint)
         return {
             "configured": True,
@@ -173,11 +124,11 @@ class MeasurementService:
             "key_hint": hint,
             "base_url": base_url,
             "selected_model_id": selected_model_id,
-            "updated_at": cfg.updated_at,
+            "updated_at": now_iso,
         }
 
-    def get_byok_status(self, user_id: str) -> Dict[str, Any]:
-        cfg = self._byok.get(user_id)
+    async def get_byok_status(self, user_id: str) -> Dict[str, Any]:
+        cfg = await self.repo.get_byok(user_id)
         if not cfg:
             return {"configured": False}
         return {
@@ -189,11 +140,11 @@ class MeasurementService:
             "updated_at": cfg.updated_at,
         }
 
-    def delete_byok(self, user_id: str) -> bool:
-        return self._byok.pop(user_id, None) is not None
+    async def delete_byok(self, user_id: str) -> bool:
+        return await self.repo.delete_byok(user_id)
 
     # --- Prompts CRUD ---
-    def create_prompt(
+    async def create_prompt(
         self,
         *,
         user_id: str,
@@ -205,10 +156,10 @@ class MeasurementService:
         region: str = "Global",
         mode: RunMode = "model_knowledge",
         is_private: bool = True,
-    ) -> TrackedPrompt:
+    ) -> TrackedPromptRecord:
         pid = secrets.token_urlsafe(8)
         all_aliases = list(dict.fromkeys([brand_name] + (aliases or [])))
-        p = TrackedPrompt(
+        p = TrackedPromptRecord(
             id=pid,
             user_id=user_id,
             domain=domain,
@@ -221,74 +172,62 @@ class MeasurementService:
             is_private=is_private,
             created_at=datetime.now(timezone.utc).isoformat(),
         )
-        self._prompts[pid] = p
-        self._runs.setdefault(pid, [])
-        return p
+        return await self.repo.create_prompt(p)
 
-    def list_prompts(self, user_id: str) -> List[Dict[str, Any]]:
+    async def list_prompts(self, user_id: str) -> List[Dict[str, Any]]:
+        prompts = await self.repo.list_prompts(user_id)
         out = []
-        for p in self._prompts.values():
-            if p.user_id != user_id:
-                continue
-            runs = self._runs.get(p.id, [])
+        for p in prompts:
+            runs = await self.repo.list_runs_for_prompt(user_id, p.id)
             n = len(runs)
             m_k = sum(1 for r in runs if r.extraction.get("mentioned"))
             r_k = sum(1 for r in runs if r.extraction.get("recommended"))
-            c_k = sum(1 for r in runs if r.extraction.get("cited"))
-            latest_job = next(
-                (j for j in reversed(list(self._jobs.values())) if j.prompt_id == p.id),
-                None,
+            grounded_runs = [r for r in runs if r.grounded]
+            c_k = sum(1 for r in grounded_runs if r.extraction.get("cited"))
+            latest_job = await self.repo.latest_job_for_prompt(p.id)
+            reused_latest = bool(runs and runs[-1].reused_from_cache)
+
+            cited_summary = (
+                summarize_rate(c_k, len(grounded_runs), "Cited").to_dict()
+                if grounded_runs
+                else _not_measured_cited()
             )
+
             out.append(
                 {
                     **p.to_dict(),
                     "run_count": n,
                     "mentioned": summarize_rate(m_k, n, "Mentioned").to_dict(),
                     "recommended": summarize_rate(r_k, n, "Recommended").to_dict(),
-                    "cited": summarize_rate(c_k, n, "Cited").to_dict(),
+                    "cited": cited_summary,
                     "last_run_at": runs[-1].created_at if runs else None,
+                    "reused_latest": reused_latest,
                     "job_status": latest_job.status if latest_job else "idle",
                     "job_reason": latest_job.reason if latest_job else "",
                 }
             )
         return out
 
-    def get_prompt(self, user_id: str, prompt_id: str) -> Optional[TrackedPrompt]:
-        p = self._prompts.get(prompt_id)
-        if not p or p.user_id != user_id:
-            return None
-        return p
+    async def get_prompt(self, user_id: str, prompt_id: str) -> Optional[TrackedPromptRecord]:
+        return await self.repo.get_prompt(user_id, prompt_id)
 
-    def update_prompt(self, user_id: str, prompt_id: str, updates: Dict[str, Any]) -> Optional[TrackedPrompt]:
-        p = self.get_prompt(user_id, prompt_id)
-        if not p:
-            return None
-        for field_name in ("prompt_text", "region", "mode", "is_private", "competitors", "aliases"):
-            if field_name in updates and updates[field_name] is not None:
-                setattr(p, field_name, updates[field_name])
-        return p
+    async def update_prompt(self, user_id: str, prompt_id: str, updates: Dict[str, Any]) -> Optional[TrackedPromptRecord]:
+        return await self.repo.update_prompt(user_id, prompt_id, updates)
 
-    def delete_prompt(self, user_id: str, prompt_id: str) -> bool:
-        p = self.get_prompt(user_id, prompt_id)
-        if not p:
-            return False
-        self._prompts.pop(prompt_id, None)
-        self._runs.pop(prompt_id, None)
-        return True
+    async def delete_prompt(self, user_id: str, prompt_id: str) -> bool:
+        return await self.repo.delete_prompt(user_id, prompt_id)
 
-    def get_prompt_runs(self, user_id: str, prompt_id: str) -> List[Dict[str, Any]]:
-        p = self.get_prompt(user_id, prompt_id)
-        if not p:
-            return []
-        return [r.to_dict() for r in self._runs.get(prompt_id, [])]
+    async def get_prompt_runs(self, user_id: str, prompt_id: str) -> List[Dict[str, Any]]:
+        runs = await self.repo.list_runs_for_prompt(user_id, prompt_id)
+        return [r.to_dict() for r in runs]
 
     # --- Job queuing & execution ---
-    def enqueue_prompt_runs(self, user_id: str, prompt_id: str, target_runs: int = 3) -> ScheduledJob:
-        p = self.get_prompt(user_id, prompt_id)
+    async def enqueue_prompt_runs(self, user_id: str, prompt_id: str, target_runs: int = 3) -> ScheduledJobRecord:
+        p = await self.repo.get_prompt(user_id, prompt_id)
         if not p:
             raise ValueError("Prompt not found.")
         now_iso = datetime.now(timezone.utc).isoformat()
-        job = ScheduledJob(
+        job = ScheduledJobRecord(
             id=secrets.token_urlsafe(8),
             prompt_id=prompt_id,
             user_id=user_id,
@@ -298,10 +237,9 @@ class MeasurementService:
             created_at=now_iso,
             updated_at=now_iso,
         )
-        self._jobs[job.id] = job
-        return job
+        return await self.repo.create_job(job)
 
-    def _resolve_adapter(
+    async def _resolve_adapter(
         self,
         user_id: str,
         *,
@@ -311,7 +249,7 @@ class MeasurementService:
     ) -> tuple[ProviderAdapter, bool, Optional[str]]:
         if adapter_override is not None:
             return adapter_override, False, None
-        byok_cfg = self._byok.get(user_id)
+        byok_cfg = await self.repo.get_byok(user_id)
         if byok_cfg and encryption_secret:
             raw_key = decrypt_api_key(byok_cfg.encrypted_key, encryption_secret)
             if byok_cfg.provider == "openai_compatible":
@@ -325,24 +263,26 @@ class MeasurementService:
 
     async def execute_job(
         self,
-        job: ScheduledJob,
+        job: ScheduledJobRecord,
         *,
         hosted_gemini_key: str,
         encryption_secret: str = "",
         adapter_override: Optional[ProviderAdapter] = None,
-    ) -> ScheduledJob:
-        if job.status in ("done", "running"):
+    ) -> ScheduledJobRecord:
+        if job.status == "done":
             return job
-        p = self._prompts.get(job.prompt_id)
+        p = await self.repo.get_prompt_by_id(job.prompt_id)
         if not p:
             job.status = "failed"
             job.reason = "Prompt was deleted."
+            await self.repo.update_job(job)
             return job
 
         job.status = "running"
         job.updated_at = datetime.now(timezone.utc).isoformat()
+        await self.repo.update_job(job)
 
-        adapter, used_byok, preferred_model = self._resolve_adapter(
+        adapter, used_byok, preferred_model = await self._resolve_adapter(
             job.user_id,
             hosted_gemini_key=hosted_gemini_key,
             encryption_secret=encryption_secret,
@@ -350,15 +290,16 @@ class MeasurementService:
         )
 
         week = pacific_week_key()
-        existing_runs = self._runs.setdefault(p.id, [])
+        existing_runs = await self.repo.list_runs_for_prompt(p.user_id, p.id)
 
         while job.completed_runs < job.target_runs:
             if not used_byok:
-                allowed_user, user_reason = self.quota.can_user_run_hosted(job.user_id)
+                allowed_user, user_reason = await self.quota.can_user_run_hosted(job.user_id)
                 if not allowed_user:
                     job.status = "deferred"
                     job.reason = user_reason
                     job.updated_at = datetime.now(timezone.utc).isoformat()
+                    await self.repo.update_job(job)
                     return job
 
             discovered = await adapter.list_models()
@@ -366,12 +307,14 @@ class MeasurementService:
             if not candidate_id:
                 job.status = "failed"
                 job.reason = "No models available for this provider."
+                await self.repo.update_job(job)
                 return job
 
-            if not used_byok and self.quota.is_model_exhausted(adapter.provider_name, candidate_id):
+            if not used_byok and await self.quota.is_model_exhausted(adapter.provider_name, candidate_id):
                 job.status = "deferred"
                 job.reason = "Daily hosted quota reached; remaining runs deferred until midnight Pacific."
                 job.updated_at = datetime.now(timezone.utc).isoformat()
+                await self.repo.update_job(job)
                 return job
 
             ckey = build_cache_key(
@@ -383,7 +326,7 @@ class MeasurementService:
                 is_private=p.is_private,
             )
 
-            cached = self._cache.get(ckey)
+            cached = await self.repo.get_cache(ckey)
             if cached is not None and job.completed_runs == 0:
                 extraction = extract_run_metrics(
                     answer_text=cached["text"],
@@ -391,9 +334,9 @@ class MeasurementService:
                     brand_domain=p.domain,
                     competitors=p.competitors,
                     citations=[],
-                    grounded=cached["grounded"],
+                    grounded=bool(cached["grounded"]),
                 )
-                run_rec = MeasurementRun(
+                run_rec = MeasurementRunRecord(
                     id=secrets.token_urlsafe(8),
                     prompt_id=p.id,
                     user_id=p.user_id,
@@ -404,22 +347,25 @@ class MeasurementService:
                     iso_week=week,
                     run_number=len(existing_runs) + 1,
                     raw_answer=cached["text"],
-                    citations=cached["citations"],
-                    grounded=cached["grounded"],
+                    citations=list(cached.get("citations") or []),
+                    grounded=bool(cached["grounded"]),
                     extraction=extraction.to_dict(),
                     reused_from_cache=True,
                     used_byok=used_byok,
                     latency_ms=0,
                     created_at=datetime.now(timezone.utc).isoformat(),
                 )
+                await self.repo.add_run(run_rec)
                 existing_runs.append(run_rec)
                 job.completed_runs += 1
+                await self.repo.update_job(job)
                 continue
 
             if not used_byok and not self.quota.try_consume_rpm(adapter.provider_name, candidate_id):
                 job.status = "deferred"
                 job.reason = "Per-minute rate limit bucket empty; remaining runs deferred to next tick."
                 job.updated_at = datetime.now(timezone.utc).isoformat()
+                await self.repo.update_job(job)
                 return job
 
             try:
@@ -430,31 +376,40 @@ class MeasurementService:
             except ProviderError as exc:
                 if exc.code == ProviderErrorCode.DAILY_LIMIT:
                     if not used_byok:
-                        self.quota.mark_model_exhausted(adapter.provider_name, candidate_id)
+                        await self.quota.mark_model_exhausted(adapter.provider_name, candidate_id)
                     job.status = "deferred"
                     job.reason = exc.message
                     job.updated_at = datetime.now(timezone.utc).isoformat()
+                    await self.repo.update_job(job)
                     return job
                 if exc.code == ProviderErrorCode.RPM_LIMIT:
                     job.status = "deferred"
                     job.reason = exc.message
                     job.updated_at = datetime.now(timezone.utc).isoformat()
+                    await self.repo.update_job(job)
                     return job
                 job.status = "failed"
                 job.reason = exc.message
                 job.updated_at = datetime.now(timezone.utc).isoformat()
+                await self.repo.update_job(job)
                 return job
 
             if not used_byok:
-                self.quota.record_hosted_call(job.user_id, adapter.provider_name, res.model_id)
+                await self.quota.record_hosted_call(job.user_id, adapter.provider_name, res.model_id)
 
             cit_dicts = [{"url": c.url, "title": c.title} for c in res.citations]
-            self._cache[ckey] = {
-                "text": res.text,
-                "citations": cit_dicts,
-                "model_id": res.model_id,
-                "grounded": res.grounded,
-            }
+            await self.repo.set_cache(
+                ckey,
+                owner_user_id=p.user_id,
+                is_private=p.is_private,
+                entry={
+                    "text": res.text,
+                    "citations": cit_dicts,
+                    "model_id": res.model_id,
+                    "grounded": res.grounded,
+                },
+                iso_week=week,
+            )
 
             extraction = extract_run_metrics(
                 answer_text=res.text,
@@ -464,7 +419,7 @@ class MeasurementService:
                 citations=res.citations,
                 grounded=res.grounded,
             )
-            run_rec = MeasurementRun(
+            run_rec = MeasurementRunRecord(
                 id=secrets.token_urlsafe(8),
                 prompt_id=p.id,
                 user_id=p.user_id,
@@ -483,12 +438,15 @@ class MeasurementService:
                 latency_ms=res.latency_ms,
                 created_at=datetime.now(timezone.utc).isoformat(),
             )
+            await self.repo.add_run(run_rec)
             existing_runs.append(run_rec)
             job.completed_runs += 1
+            await self.repo.update_job(job)
 
         job.status = "done"
         job.reason = ""
         job.updated_at = datetime.now(timezone.utc).isoformat()
+        await self.repo.update_job(job)
         return job
 
     async def run_tick(
@@ -506,10 +464,14 @@ class MeasurementService:
         deferred = 0
         done = 0
 
-        due = [j for j in self._jobs.values() if j.status in ("queued", "deferred")]
-        for job in due[:max_jobs]:
+        due = await self.repo.claim_due_jobs(limit=max_jobs)
+        for job in due:
             if (time.monotonic() - t0) > time_budget_seconds:
-                break
+                job.status = "deferred"
+                job.reason = "Tick time budget reached; deferred to next tick."
+                await self.repo.update_job(job)
+                deferred += 1
+                continue
             await self.execute_job(
                 job,
                 hosted_gemini_key=hosted_gemini_key,
@@ -522,24 +484,36 @@ class MeasurementService:
             elif job.status == "deferred":
                 deferred += 1
 
+        remaining_due = await self.repo.claim_due_jobs(limit=50)
+        for j in remaining_due:
+            # Revert peeked status back to deferred/queued without running
+            j.status = "deferred"
+            await self.repo.update_job(j)
+
         return {
             "processed": processed,
             "done": done,
             "deferred": deferred,
-            "remaining_queued": sum(1 for j in self._jobs.values() if j.status in ("queued", "deferred")),
+            "remaining_queued": len(remaining_due),
         }
 
-    # --- Overview aggregation ---
-    def get_overview(self, user_id: str) -> Dict[str, Any]:
-        user_prompts = [p for p in self._prompts.values() if p.user_id == user_id]
-        all_runs = [r for p in user_prompts for r in self._runs.get(p.id, [])]
+    # --- Overview aggregation & Top 3 actions ---
+    async def get_overview(self, user_id: str) -> Dict[str, Any]:
+        user_prompts = await self.repo.list_prompts(user_id)
+        all_runs = await self.repo.list_runs_for_user(user_id)
         n = len(all_runs)
         m_k = sum(1 for r in all_runs if r.extraction.get("mentioned"))
         r_k = sum(1 for r in all_runs if r.extraction.get("recommended"))
-        c_k = sum(1 for r in all_runs if r.extraction.get("cited"))
+        grounded_runs = [r for r in all_runs if r.grounded]
+        c_k = sum(1 for r in grounded_runs if r.extraction.get("cited"))
 
-        # Weekly trend series with Wilson intervals + noise-gating
-        by_week: Dict[str, List[MeasurementRun]] = {}
+        cited_summary = (
+            summarize_rate(c_k, len(grounded_runs), "Cited").to_dict()
+            if grounded_runs
+            else _not_measured_cited()
+        )
+
+        by_week: Dict[str, List[MeasurementRunRecord]] = {}
         for r in all_runs:
             by_week.setdefault(r.iso_week, []).append(r)
 
@@ -564,7 +538,6 @@ class MeasurementService:
                 }
             )
 
-        # Competitor share counts
         comp_totals: Dict[str, int] = {}
         for r in all_runs:
             for cname, cnt in (r.extraction.get("competitor_mentions") or {}).items():
@@ -575,6 +548,57 @@ class MeasurementService:
             for k, v in sorted(comp_totals.items(), key=lambda x: x[1], reverse=True)
         ]
 
+        # Top 3 actions fed by audit failures + lost prompts (hypotheses)
+        top_actions: List[Dict[str, str]] = []
+        audit_svc = get_audit_service()
+        for hist in audit_svc.list_history(limit=3):
+            rec = audit_svc.get_audit(hist["id"])
+            if rec:
+                for fix in rec.fixes:
+                    if len(top_actions) >= 2:
+                        break
+                    top_actions.append(
+                        {
+                            "source": "Static Audit",
+                            "title": fix["title"],
+                            "why": fix["why"],
+                            "expected_effect": fix["expected_effect"],
+                            "target": f"/audit",
+                        }
+                    )
+            if len(top_actions) >= 2:
+                break
+
+        for p in user_prompts:
+            if len(top_actions) >= 3:
+                break
+            pruns = [r for r in all_runs if r.prompt_id == p.id]
+            if not pruns:
+                continue
+            pm = sum(1 for r in pruns if r.extraction.get("mentioned"))
+            if (pm / len(pruns)) < 0.5:
+                top_actions.append(
+                    {
+                        "source": "Lost Prompt",
+                        "title": f"Answer \"{p.prompt_text[:54]}\" directly on your site",
+                        "why": f"Mentioned in {pm} of {len(pruns)} runs.",
+                        "expected_effect": "Hypothesis: publishing an answer-first FAQ block for this exact buyer question may help crawlers match your page.",
+                        "target": "/prompts",
+                    }
+                )
+
+        if not top_actions:
+            top_actions.append(
+                {
+                    "source": "Setup",
+                    "title": "Run a free static audit and sample 5 buyer prompts",
+                    "why": "Combines technical crawl blockers with real model mention gaps.",
+                    "expected_effect": "Hypothesis: fixing crawl blockers plus missing FAQ answers improves clarity for AI engines.",
+                    "target": "/audit",
+                }
+            )
+
+        byok_cfg = await self.repo.get_byok(user_id)
         model_ids = sorted({r.model_id for r in all_runs if r.model_id})
         modes = sorted({r.mode for r in all_runs})
 
@@ -583,11 +607,12 @@ class MeasurementService:
             "total_runs": n,
             "mentioned": summarize_rate(m_k, n, "Mentioned").to_dict(),
             "recommended": summarize_rate(r_k, n, "Recommended").to_dict(),
-            "cited": summarize_rate(c_k, n, "Cited").to_dict(),
+            "cited": cited_summary,
             "trend": trend,
             "competitors": competitors_panel,
+            "top_actions": top_actions[:3],
             "measurement_meta": {
-                "engine": "gemini" if not self._byok.get(user_id) else self._byok[user_id].provider,
+                "engine": byok_cfg.provider if byok_cfg else "gemini",
                 "model_ids": model_ids,
                 "modes": modes,
                 "honesty_note": "Measured via API; may differ from the consumer ChatGPT/Perplexity apps.",
@@ -595,8 +620,17 @@ class MeasurementService:
         }
 
 
-_DEFAULT_MEASUREMENT_SERVICE = MeasurementService()
+_DEFAULT_REPO: Optional[MeasurementRepository] = None
+_DEFAULT_MEASUREMENT_SERVICE: Optional[MeasurementService] = None
 
 
 def get_measurement_service() -> MeasurementService:
+    global _DEFAULT_REPO, _DEFAULT_MEASUREMENT_SERVICE
+    if _DEFAULT_MEASUREMENT_SERVICE is None:
+        settings = get_settings()
+        if settings.SUPABASE_DB_URL:
+            _DEFAULT_REPO = PostgresMeasurementRepository(settings.SUPABASE_DB_URL)
+        else:
+            _DEFAULT_REPO = InMemoryMeasurementRepository()
+        _DEFAULT_MEASUREMENT_SERVICE = MeasurementService(repo=_DEFAULT_REPO)
     return _DEFAULT_MEASUREMENT_SERVICE

@@ -8,6 +8,7 @@ FastAPI routers for Citeline Measurement Engine:
 
 from __future__ import annotations
 
+import json
 import secrets
 from typing import Any, Dict, List, Optional
 
@@ -17,7 +18,7 @@ from pydantic import BaseModel, Field
 from app.auth import AuthenticatedUser, get_current_user
 from app.config import Settings, get_settings
 from app.jobs.runner import MeasurementService, get_measurement_service
-from app.providers.base import ProviderError, RunMode
+from app.providers.base import ProviderError, RunMode, RunOptions
 from app.providers.gemini import GeminiAdapter
 from app.providers.openai_compat import OpenAICompatibleAdapter
 
@@ -75,19 +76,19 @@ async def read_quota(
     service: MeasurementService = Depends(get_measurement_service),
 ) -> Dict[str, Any]:
     _sync_quota_limits(service, settings)
-    byok = service.get_byok_status(user.id)
-    return service.quota.get_user_quota_status(
+    byok = await service.get_byok_status(user.id)
+    return await service.quota.get_user_quota_status(
         user.id,
         byok_active=bool(byok.get("configured")),
     )
 
 
-@measure_router.get("/api/measure/overview", summary="Overview KPIs, Wilson intervals & trend")
+@measure_router.get("/api/measure/overview", summary="Overview KPIs, Wilson intervals, trend & top 3 actions")
 async def read_overview(
     user: AuthenticatedUser = Depends(get_current_user),
     service: MeasurementService = Depends(get_measurement_service),
 ) -> Dict[str, Any]:
-    return service.get_overview(user.id)
+    return await service.get_overview(user.id)
 
 
 @measure_router.get("/api/measure/prompts", summary="List tracked prompts with rates & intervals")
@@ -95,7 +96,7 @@ async def list_prompts(
     user: AuthenticatedUser = Depends(get_current_user),
     service: MeasurementService = Depends(get_measurement_service),
 ) -> Dict[str, Any]:
-    return {"items": service.list_prompts(user.id)}
+    return {"items": await service.list_prompts(user.id)}
 
 
 @measure_router.post("/api/measure/prompts", summary="Create a tracked buyer prompt")
@@ -104,7 +105,7 @@ async def create_prompt(
     user: AuthenticatedUser = Depends(get_current_user),
     service: MeasurementService = Depends(get_measurement_service),
 ) -> Dict[str, Any]:
-    p = service.create_prompt(
+    p = await service.create_prompt(
         user_id=user.id,
         domain=payload.domain,
         brand_name=payload.brand_name,
@@ -125,7 +126,7 @@ async def update_prompt(
     user: AuthenticatedUser = Depends(get_current_user),
     service: MeasurementService = Depends(get_measurement_service),
 ) -> Dict[str, Any]:
-    p = service.update_prompt(user.id, prompt_id, payload.model_dump(exclude_none=True))
+    p = await service.update_prompt(user.id, prompt_id, payload.model_dump(exclude_none=True))
     if not p:
         raise HTTPException(status_code=404, detail="Prompt not found.")
     return p.to_dict()
@@ -137,7 +138,7 @@ async def delete_prompt(
     user: AuthenticatedUser = Depends(get_current_user),
     service: MeasurementService = Depends(get_measurement_service),
 ) -> Dict[str, Any]:
-    if not service.delete_prompt(user.id, prompt_id):
+    if not await service.delete_prompt(user.id, prompt_id):
         raise HTTPException(status_code=404, detail="Prompt not found.")
     return {"deleted": True, "id": prompt_id}
 
@@ -148,9 +149,9 @@ async def list_prompt_runs(
     user: AuthenticatedUser = Depends(get_current_user),
     service: MeasurementService = Depends(get_measurement_service),
 ) -> Dict[str, Any]:
-    if not service.get_prompt(user.id, prompt_id):
+    if not await service.get_prompt(user.id, prompt_id):
         raise HTTPException(status_code=404, detail="Prompt not found.")
-    return {"items": service.get_prompt_runs(user.id, prompt_id)}
+    return {"items": await service.get_prompt_runs(user.id, prompt_id)}
 
 
 @measure_router.post("/api/measure/prompts/{prompt_id}/run", summary="Run a prompt now (quota-aware)")
@@ -162,9 +163,9 @@ async def run_prompt_now(
     service: MeasurementService = Depends(get_measurement_service),
 ) -> Dict[str, Any]:
     _sync_quota_limits(service, settings)
-    if not service.get_prompt(user.id, prompt_id):
+    if not await service.get_prompt(user.id, prompt_id):
         raise HTTPException(status_code=404, detail="Prompt not found.")
-    job = service.enqueue_prompt_runs(user.id, prompt_id, target_runs=payload.runs)
+    job = await service.enqueue_prompt_runs(user.id, prompt_id, target_runs=payload.runs)
     await service.execute_job(
         job,
         hosted_gemini_key=settings.GEMINI_API_KEY,
@@ -172,14 +173,18 @@ async def run_prompt_now(
     )
     return {
         "job": job.to_dict(),
-        "runs": service.get_prompt_runs(user.id, prompt_id),
+        "runs": await service.get_prompt_runs(user.id, prompt_id),
     }
 
 
-@measure_router.post("/api/measure/onboarding/suggest", summary="Generate plain-language buyer prompt suggestions")
+@measure_router.post("/api/measure/onboarding/suggest", summary="Generate plain-language buyer prompt suggestions (at most 1 cheap call, template fallback)")
 async def suggest_onboarding_prompts(
     payload: OnboardingSuggestRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+    service: MeasurementService = Depends(get_measurement_service),
 ) -> Dict[str, Any]:
+    _sync_quota_limits(service, settings)
     cat = payload.category.strip()
     aud = payload.audience.strip()
     brand = payload.brand_name.strip()
@@ -193,7 +198,28 @@ async def suggest_onboarding_prompts(
         f"How do indie founders choose a {cat}?",
         f"Lightweight {cat} tools with transparent limits",
     ]
-    return {"suggestions": templates, "source": "template"}
+
+    # Try at most 1 cheap fast-tier call when key + user quota allow
+    allowed, _ = await service.quota.can_user_run_hosted(user.id)
+    if settings.GEMINI_API_KEY and allowed:
+        try:
+            adapter = GeminiAdapter(settings.GEMINI_API_KEY, is_free_tier=True, retry_attempts=1)
+            models = await adapter.list_models()
+            fast_model = next((m.id for m in models if m.tier == "fast"), models[0].id if models else "")
+            if fast_model and not await service.quota.is_model_exhausted("gemini", fast_model):
+                if service.quota.try_consume_rpm("gemini", fast_model):
+                    res = await adapter.run(
+                        f"Return a JSON array of 8 plain-language buyer questions someone in '{aud}' would ask an AI assistant when shopping for a '{cat}' like '{brand}'. No markdown, JSON array of strings only.",
+                        RunOptions(mode="model_knowledge", tier="fast", model_id=fast_model, max_output_tokens=300, response_json=True),
+                    )
+                    await service.quota.record_hosted_call(user.id, "gemini", res.model_id)
+                    parsed = json.loads(res.text)
+                    if isinstance(parsed, list) and all(isinstance(x, str) for x in parsed) and len(parsed) >= 5:
+                        return {"suggestions": parsed[:10], "source": "gemini", "model_id": res.model_id}
+        except Exception:
+            pass
+
+    return {"suggestions": templates, "source": "template_fallback"}
 
 
 @measure_router.get("/api/byok", summary="Get masked BYOK status (never returns plaintext key)")
@@ -201,7 +227,7 @@ async def get_byok(
     user: AuthenticatedUser = Depends(get_current_user),
     service: MeasurementService = Depends(get_measurement_service),
 ) -> Dict[str, Any]:
-    return service.get_byok_status(user.id)
+    return await service.get_byok_status(user.id)
 
 
 @measure_router.post("/api/byok", summary="Validate and encrypt a BYOK key at rest")
@@ -228,7 +254,7 @@ async def save_byok(
         raise HTTPException(status_code=400, detail=f"Key validation failed: {exc.message}") from exc
 
     selected = payload.selected_model_id or (models[0].id if models else "")
-    status = service.save_byok(
+    status = await service.save_byok(
         user_id=user.id,
         provider=payload.provider,
         plaintext_key=payload.api_key,
@@ -247,7 +273,7 @@ async def delete_byok(
     user: AuthenticatedUser = Depends(get_current_user),
     service: MeasurementService = Depends(get_measurement_service),
 ) -> Dict[str, Any]:
-    deleted = service.delete_byok(user.id)
+    deleted = await service.delete_byok(user.id)
     return {"deleted": deleted}
 
 

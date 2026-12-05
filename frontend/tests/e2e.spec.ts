@@ -277,7 +277,10 @@ test.describe('Citeline Prompt 2 QA: Landing Scan, Result Page, Workspace Audit,
           total_runs: 10,
           mentioned: { k: 6, n: 10, rate: 0.6, ci_low: 0.3127, ci_high: 0.8318, enough_data: true, runs_needed: 0, plain_text: 'Mentioned in 6 of 10 runs (about 31% to 83%).' },
           recommended: { k: 4, n: 10, rate: 0.4, ci_low: 0.1682, ci_high: 0.6873, enough_data: true, runs_needed: 0, plain_text: 'Recommended in 4 of 10 runs (about 17% to 69%).' },
-          cited: { k: 0, n: 10, rate: 0.0, ci_low: 0.0, ci_high: 0.2775, enough_data: true, runs_needed: 0, plain_text: 'Cited in 0 of 10 runs (about 0% to 28%).' },
+          cited: { k: 0, n: 0, rate: null, ci_low: null, ci_high: null, enough_data: false, runs_needed: 0, not_measured: true, plain_text: 'Not measured on hosted free runs. Add a BYO key with web search enabled to track live URL citations.' },
+          top_actions: [
+            { source: 'Static Audit', title: 'Add Organization & WebSite JSON-LD', why: 'No JSON-LD found on homepage.', expected_effect: 'Hypothesis: explicit schema helps AI engines verify your brand.', target: '/audit' },
+          ],
           trend: [
             { week: '2026-W48', n: 5, mentioned_k: 2, rate_pct: 40, ci_low_pct: 11.8, ci_high_pct: 76.9, within_noise: true },
             { week: '2026-W49', n: 5, mentioned_k: 4, rate_pct: 80, ci_low_pct: 37.6, ci_high_pct: 96.4, within_noise: true },
@@ -312,8 +315,9 @@ test.describe('Citeline Prompt 2 QA: Landing Scan, Result Page, Workspace Audit,
               run_count: 10,
               mentioned: { k: 6, n: 10, rate: 0.6, ci_low: 0.31, ci_high: 0.83, enough_data: true, runs_needed: 0, plain_text: 'Mentioned in 6 of 10 runs.' },
               recommended: { k: 4, n: 10, rate: 0.4, ci_low: 0.17, ci_high: 0.69, enough_data: true, runs_needed: 0, plain_text: 'Recommended in 4 of 10 runs.' },
-              cited: { k: 0, n: 10, rate: 0, ci_low: 0, ci_high: 0.28, enough_data: true, runs_needed: 0, plain_text: 'Cited in 0 of 10 runs.' },
+              cited: { k: 0, n: 0, rate: null, ci_low: null, ci_high: null, enough_data: false, runs_needed: 0, not_measured: true, plain_text: 'Not measured on hosted free runs.' },
               last_run_at: '2026-12-06T00:00:00Z',
+              reused_latest: true,
               job_status: 'done',
               job_reason: '',
             },
@@ -368,6 +372,8 @@ test.describe('Citeline Prompt 2 QA: Landing Scan, Result Page, Workspace Audit,
     await page.getByRole('button', { name: /send magic link/i }).click();
     await expect(page).toHaveURL(/\/overview/);
     await expect(page.getByText('60%')).toBeVisible();
+    await expect(page.getByText('Not measured').first()).toBeVisible();
+    await expect(page.getByText('Top 3 Actions This Week')).toBeVisible();
 
     const overviewAxe = await new AxeBuilder({ page }).analyze();
     expect(overviewAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
@@ -387,13 +393,20 @@ test.describe('Citeline Prompt 2 QA: Landing Scan, Result Page, Workspace Audit,
     await page.screenshot({ path: path.join(SCREENS_DIR, 'prompts-drawer-light-desktop.png'), fullPage: true });
     await page.getByRole('button', { name: /Close answer drawer/i }).click();
 
-    // BYOK Modal
+    // BYOK Modal & Settings Page
     await page.getByRole('button', { name: /Use your own key \(BYOK\)/i }).click();
     await expect(page.getByRole('dialog', { name: /Bring Your Own Gemini API Key/i })).toBeVisible();
     await page.getByRole('button', { name: /Cancel/i }).click();
 
+    await page.goto('/settings');
+    await expect(page.getByRole('heading', { name: /API keys, quota reset schedule, and privacy/i })).toBeVisible();
+    const settingsAxe = await new AxeBuilder({ page }).analyze();
+    expect(settingsAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+    await page.screenshot({ path: path.join(SCREENS_DIR, 'settings-light-desktop.png'), fullPage: true });
+
     // Mobile Prompts screenshot
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/prompts');
     await page.screenshot({ path: path.join(SCREENS_DIR, 'prompts-light-mobile.png'), fullPage: true });
   });
 });

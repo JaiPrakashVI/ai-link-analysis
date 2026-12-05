@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1] - 2026-12-06 — Persistence Layer & Prompt 3B Gap Closure (`feat/measurement-engine`)
+### Added
+- **Repository Persistence Layer (`app/measure/repository.py`):** Added `MeasurementRepository` interface with `PostgresMeasurementRepository` (`psycopg` v3 `AsyncConnectionPool` with `prepare_threshold=None` for Supabase Supavisor Transaction Mode `:6543`) and `InMemoryMeasurementRepository` (unit tests only).
+- **Database Migration (`0004_measurement_jobs_and_cache.sql`):** Added `measurement_jobs`, `prompt_cache`, and `user_quota_usage` tables with RLS enabled and zero `anon` privileges (`docs/measurement/persistence.md`).
+- **Contract, RLS & Security Tests:** Added `tests/test_persistence_contract.py` (contract suite across `InMemory` and optional `DATABASE_URL_TEST` Postgres, plus BYOK `caplog` check on Postgres path) and `tests/sql/rls_isolation_test.sql`.
+- **Honest "Not Measured" & UI Gap Closure:** `Cited` returns `"Not measured on hosted free runs"` instead of `0%` on ungrounded runs; `OverviewPage` adds Top 3 Actions Card + trend noise indicator; `PromptsPage` shows `"Reused from a recent run"` + quota-exhausted/deferred/model-unavailable states; `OnboardingPage` wires `/api/measure/onboarding/suggest` and saves selected prompts before routing to `/overview`; added dedicated `/settings` (`SettingsPage.tsx`) for BYOK & quota management.
+- **Opt-In Reality Check:** Added `scripts/e2e_reality_check.py` (unexecuted until owner confirmation).
+
 ## [0.4.0] - 2026-12-06 — Measurement Engine, Quota Scheduler, Confidence Bands & BYOK (`feat/measurement-engine`)
 ### Added
 - **Provider Adapters (`app/providers/`):** `GeminiAdapter` (`httpx`, `x-goog-api-key` header, dynamic `v1beta/models` discovery, `tenacity` RPM/transient retries, `MODEL_NOT_FOUND` fallback) and `OpenAICompatibleAdapter` (BYOK).

@@ -1,8 +1,8 @@
 """
-Quota-aware scheduler:
-- Token bucket per (provider, model_id) for RPM
-- Daily RPD counter per (provider, model_id) resetting at midnight America/Los_Angeles (DST-aware)
-- Per-user daily and weekly allowances for fair sharing
+Quota-aware scheduler backed by MeasurementRepository:
+- Token bucket per (provider, model_id) for RPM (in-process per worker)
+- Persistent daily RPD counter per (provider, model_id) resetting at midnight America/Los_Angeles (DST-aware)
+- Persistent per-user daily and weekly allowances for fair sharing
 """
 
 from __future__ import annotations
@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Optional, Tuple
 from zoneinfo import ZoneInfo
+
+from app.measure.repository import InMemoryMeasurementRepository, MeasurementRepository
 
 PACIFIC_TZ = ZoneInfo("America/Los_Angeles")
 
@@ -63,44 +65,36 @@ class TokenBucket:
 
 
 class QuotaManager:
-    """Tracks RPM token buckets, daily RPD per model, and per-user fair-share allowances."""
+    """Tracks RPM token buckets, persistent RPD per model, and per-user fair-share allowances."""
 
     def __init__(
         self,
         *,
+        repo: Optional[MeasurementRepository] = None,
         hosted_daily_limit: int = 250,
         hosted_rpm_limit: int = 15,
         user_daily_limit: int = 10,
         user_weekly_limit: int = 25,
     ) -> None:
+        self.repo: MeasurementRepository = repo or InMemoryMeasurementRepository()
         self.hosted_daily_limit = hosted_daily_limit
         self.hosted_rpm_limit = hosted_rpm_limit
         self.user_daily_limit = user_daily_limit
         self.user_weekly_limit = user_weekly_limit
-
         self._rpm_buckets: Dict[Tuple[str, str], TokenBucket] = {}
-        self._model_daily_counts: Dict[Tuple[str, str, str], int] = {}
-        self._model_exhausted_day: Dict[Tuple[str, str], str] = {}
-        self._user_daily_counts: Dict[Tuple[str, str], int] = {}
-        self._user_weekly_counts: Dict[Tuple[str, str], int] = {}
 
-    def clear(self) -> None:
+    async def clear(self) -> None:
         self._rpm_buckets.clear()
-        self._model_daily_counts.clear()
-        self._model_exhausted_day.clear()
-        self._user_daily_counts.clear()
-        self._user_weekly_counts.clear()
+        await self.repo.clear()
 
-    def is_model_exhausted(self, provider: str, model_id: str, now: Optional[datetime] = None) -> bool:
+    async def is_model_exhausted(self, provider: str, model_id: str, now: Optional[datetime] = None) -> bool:
         day = pacific_day_key(now)
-        if self._model_exhausted_day.get((provider, model_id)) == day:
-            return True
-        used = self._model_daily_counts.get((provider, model_id, day), 0)
-        return used >= self.hosted_daily_limit
+        used, exhausted = await self.repo.get_provider_quota(provider, model_id, day)
+        return exhausted or used >= self.hosted_daily_limit
 
-    def mark_model_exhausted(self, provider: str, model_id: str, now: Optional[datetime] = None) -> None:
+    async def mark_model_exhausted(self, provider: str, model_id: str, now: Optional[datetime] = None) -> None:
         day = pacific_day_key(now)
-        self._model_exhausted_day[(provider, model_id)] = day
+        await self.repo.mark_provider_exhausted(provider, model_id, day)
 
     def try_consume_rpm(self, provider: str, model_id: str, now_mono: Optional[float] = None) -> bool:
         key = (provider, model_id)
@@ -116,18 +110,18 @@ class QuotaManager:
             self._rpm_buckets[key] = bucket
         return bucket.consume(1.0, now_mono=now_mono)
 
-    def can_user_run_hosted(self, user_id: str, now: Optional[datetime] = None) -> Tuple[bool, str]:
+    async def can_user_run_hosted(self, user_id: str, now: Optional[datetime] = None) -> Tuple[bool, str]:
         day = pacific_day_key(now)
         week = pacific_week_key(now)
-        d_used = self._user_daily_counts.get((user_id, day), 0)
+        d_used = await self.repo.get_user_usage(user_id, "day", day)
         if d_used >= self.user_daily_limit:
             return False, f"Daily hosted limit reached ({self.user_daily_limit}/day). Resets at midnight Pacific."
-        w_used = self._user_weekly_counts.get((user_id, week), 0)
+        w_used = await self.repo.get_user_usage(user_id, "week", week)
         if w_used >= self.user_weekly_limit:
             return False, f"Weekly hosted limit reached ({self.user_weekly_limit}/week). Add a BYO key to continue."
         return True, ""
 
-    def record_hosted_call(
+    async def record_hosted_call(
         self,
         user_id: str,
         provider: str,
@@ -136,12 +130,11 @@ class QuotaManager:
     ) -> None:
         day = pacific_day_key(now)
         week = pacific_week_key(now)
-        mkey = (provider, model_id, day)
-        self._model_daily_counts[mkey] = self._model_daily_counts.get(mkey, 0) + 1
-        self._user_daily_counts[(user_id, day)] = self._user_daily_counts.get((user_id, day), 0) + 1
-        self._user_weekly_counts[(user_id, week)] = self._user_weekly_counts.get((user_id, week), 0) + 1
+        await self.repo.increment_provider_quota(provider, model_id, day)
+        await self.repo.increment_user_usage(user_id, "day", day)
+        await self.repo.increment_user_usage(user_id, "week", week)
 
-    def get_user_quota_status(
+    async def get_user_quota_status(
         self,
         user_id: str,
         *,
@@ -150,14 +143,11 @@ class QuotaManager:
     ) -> Dict[str, object]:
         day = pacific_day_key(now)
         week = pacific_week_key(now)
-        d_used = self._user_daily_counts.get((user_id, day), 0)
-        w_used = self._user_weekly_counts.get((user_id, week), 0)
+        d_used = await self.repo.get_user_usage(user_id, "day", day)
+        w_used = await self.repo.get_user_usage(user_id, "week", week)
+        global_used = await self.repo.get_global_daily_used(day)
         reset_utc = next_pacific_midnight_utc(now)
         reset_pt = reset_utc.astimezone(PACIFIC_TZ)
-
-        global_used = sum(
-            v for (_, _, d), v in self._model_daily_counts.items() if d == day
-        )
 
         return {
             "user_id": user_id,

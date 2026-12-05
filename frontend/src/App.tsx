@@ -25,6 +25,7 @@ import { PromptsPage } from './pages/PromptsPage';
 import { SourcesPage } from './pages/SourcesPage';
 import { FixPage } from './pages/FixPage';
 import { AuditPage } from './pages/AuditPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { X, KeyRound } from 'lucide-react';
 
 function CitelineWorkspace() {
@@ -212,7 +213,7 @@ function CitelineWorkspace() {
               <ProtectedRoute>
                 <AuditPage
                   freeChecksLeft={freeChecksLeft}
-                  freeChecksLimit={10}
+                  freeChecksLimit={freeChecksLimit}
                   onInspectMeasurement={setMeasurementSpec}
                   onExportShare={() => {
                     const payload = { domain: activeDomain, engine, dateWindow, exportedAt: new Date().toISOString() };
@@ -225,6 +226,14 @@ function CitelineWorkspace() {
                     URL.revokeObjectURL(url);
                   }}
                 />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <ProtectedRoute>
+                <SettingsPage onQuotaChanged={refreshQuotaAndByok} />
               </ProtectedRoute>
             }
           />

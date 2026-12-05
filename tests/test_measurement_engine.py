@@ -22,14 +22,15 @@ from app.providers.base import CitationItem, RunOptions
 from app.providers.gemini import GeminiAdapter
 from app.quota.scheduler import QuotaManager, next_pacific_midnight_utc, pacific_day_key
 
+TEST_JWT_SECRET = "test-secret-key-at-least-32-bytes-long!"
 
-def _make_auth_header(user_id: str = "user-meas-1") -> dict[str, str]:
+
+def _make_auth_header(user_id: str = "00000000-0000-0000-0000-000000000001") -> dict[str, str]:
     settings = get_settings()
-    secret = settings.SUPABASE_JWT_SECRET or "test-secret-key-for-ci-only"
-    settings.SUPABASE_JWT_SECRET = secret
+    settings.SUPABASE_JWT_SECRET = TEST_JWT_SECRET
     token = jwt.encode(
         {"sub": user_id, "aud": "authenticated", "email": "founder@citeline.test"},
-        secret,
+        TEST_JWT_SECRET,
         algorithm="HS256",
     )
     return {"Authorization": f"Bearer {token}"}
@@ -50,12 +51,10 @@ def test_wilson_interval_and_minimum_n_and_noise_gating():
     assert s_ok.enough_data is True
     assert "6 of 10 runs" in s_ok.plain_text
 
-    # Overlapping intervals -> within noise
     _, a_lo, a_hi = wilson_interval(5, 10)
     _, b_lo, b_hi = wilson_interval(6, 10)
     assert intervals_overlap(a_lo, a_hi, b_lo, b_hi) is True
 
-    # Separated intervals -> signal
     _, c_lo, c_hi = wilson_interval(1, 20)
     _, d_lo, d_hi = wilson_interval(18, 20)
     assert intervals_overlap(c_lo, c_hi, d_lo, d_hi) is False
@@ -67,7 +66,6 @@ def test_extraction_mentions_recommendations_citations_and_sentiment():
         "1. Acme Notes - fast and reliable for Markdown docs, though it lacks mobile sync.\n"
         "2. Notion - popular workspace.\n"
     )
-    # Ungrounded: cited MUST be False even if domain appears in text
     ext_ungrounded = extract_run_metrics(
         answer_text=answer,
         brand_aliases=["Acme Notes", "Acme"],
@@ -80,11 +78,10 @@ def test_extraction_mentions_recommendations_citations_and_sentiment():
     assert ext_ungrounded.recommended is True
     assert ext_ungrounded.recommendation_is_heuristic is True
     assert ext_ungrounded.cited is False
-    assert ext_ungrounded.sentiment == "negative"  # "lacks" triggers negative quote
+    assert ext_ungrounded.sentiment == "negative"
     assert "lacks mobile sync" in ext_ungrounded.sentiment_quote
     assert ext_ungrounded.competitor_mentions == {"Notion": 1}
 
-    # Grounded: cited is True when brand domain is in citations
     ext_grounded = extract_run_metrics(
         answer_text=answer,
         brand_aliases=["Acme Notes"],
@@ -111,16 +108,8 @@ async def test_gemini_adapter_discovery_and_model_not_found_fallback():
                 200,
                 json={
                     "models": [
-                        {
-                            "name": "models/gemini-old-lite",
-                            "displayName": "Gemini Old Lite",
-                            "supportedGenerationMethods": ["generateContent"],
-                        },
-                        {
-                            "name": "models/gemini-current-flash-lite",
-                            "displayName": "Gemini Current Flash Lite",
-                            "supportedGenerationMethods": ["generateContent"],
-                        },
+                        {"name": "models/gemini-old-lite", "displayName": "Gemini Old Lite", "supportedGenerationMethods": ["generateContent"]},
+                        {"name": "models/gemini-current-flash-lite", "displayName": "Gemini Current Flash Lite", "supportedGenerationMethods": ["generateContent"]},
                     ]
                 },
             )
@@ -131,11 +120,7 @@ async def test_gemini_adapter_discovery_and_model_not_found_fallback():
         respx.post("https://generativelanguage.googleapis.com/v1beta/models/gemini-current-flash-lite:generateContent").mock(
             return_value=httpx.Response(
                 200,
-                json={
-                    "candidates": [
-                        {"content": {"parts": [{"text": "Try Acme Notes for clean Markdown."}]}}
-                    ]
-                },
+                json={"candidates": [{"content": {"parts": [{"text": "Try Acme Notes for clean Markdown."}]}}]},
             )
         )
 
@@ -146,18 +131,13 @@ async def test_gemini_adapter_discovery_and_model_not_found_fallback():
 
 
 def test_pacific_midnight_reset_across_dst_transition():
-    # 2026-03-08 is US DST spring-forward (PST -08:00 -> PDT -07:00 at 02:00 PT)
     with freeze_time("2026-03-08 07:30:00+00:00"):
-        # 23:30 PST on 2026-03-07
         assert pacific_day_key() == "2026-03-07"
-        nxt = next_pacific_midnight_utc()
-        assert nxt == datetime(2026, 3, 8, 8, 0, 0, tzinfo=timezone.utc)
+        assert next_pacific_midnight_utc() == datetime(2026, 3, 8, 8, 0, 0, tzinfo=timezone.utc)
 
     with freeze_time("2026-03-08 18:00:00+00:00"):
-        # 11:00 PDT on 2026-03-08 -> next midnight is 07:00 UTC on 2026-03-09 (PDT -07:00)
         assert pacific_day_key() == "2026-03-08"
-        nxt_pdt = next_pacific_midnight_utc()
-        assert nxt_pdt == datetime(2026, 3, 9, 7, 0, 0, tzinfo=timezone.utc)
+        assert next_pacific_midnight_utc() == datetime(2026, 3, 9, 7, 0, 0, tzinfo=timezone.utc)
 
 
 @pytest.mark.asyncio
@@ -165,13 +145,13 @@ async def test_quota_defers_on_daily_limit_and_tick_is_idempotent():
     svc = MeasurementService(
         QuotaManager(hosted_daily_limit=2, hosted_rpm_limit=10, user_daily_limit=10, user_weekly_limit=20)
     )
-    p = svc.create_prompt(
-        user_id="u1",
+    p = await svc.create_prompt(
+        user_id="00000000-0000-0000-0000-000000000001",
         domain="acmenotes.example",
         brand_name="Acme Notes",
         prompt_text="Best markdown app?",
     )
-    job = svc.enqueue_prompt_runs("u1", p.id, target_runs=3)
+    job = await svc.enqueue_prompt_runs("00000000-0000-0000-0000-000000000001", p.id, target_runs=3)
 
     with respx.mock:
         respx.get("https://generativelanguage.googleapis.com/v1beta/models").mock(
@@ -195,19 +175,56 @@ async def test_quota_defers_on_daily_limit_and_tick_is_idempotent():
             side_effect=gen_handler
         )
 
-        # First tick runs 1, hits DAILY_LIMIT on 2nd, defers remaining (never dropped!)
         t1 = await svc.run_tick(hosted_gemini_key="k", max_jobs=5)
         assert t1["deferred"] == 1
-        assert job.status == "deferred"
-        assert job.completed_runs == 1
+        latest = await svc.repo.latest_job_for_prompt(p.id)
+        assert latest is not None and latest.status == "deferred"
+        assert latest.completed_runs == 1
 
-        # Second tick while model is still exhausted does NOT make extra API calls
         t2 = await svc.run_tick(hosted_gemini_key="k", max_jobs=5)
         assert call_count["n"] == 2
         assert t2["deferred"] == 1
 
 
-def test_byok_encryption_never_logged_and_never_returned_in_api(caplog):
+@pytest.mark.asyncio
+async def test_honest_not_measured_cited_on_ungrounded_hosted_runs():
+    svc = get_measurement_service()
+    await svc.clear()
+    uid = "00000000-0000-0000-0000-000000000099"
+    p = await svc.create_prompt(
+        user_id=uid,
+        domain="acmenotes.example",
+        brand_name="Acme Notes",
+        prompt_text="Best markdown app?",
+        mode="model_knowledge",
+    )
+    job = await svc.enqueue_prompt_runs(uid, p.id, target_runs=2)
+
+    with respx.mock:
+        respx.get("https://generativelanguage.googleapis.com/v1beta/models").mock(
+            return_value=httpx.Response(
+                200,
+                json={"models": [{"name": "models/gemini-test-lite", "supportedGenerationMethods": ["generateContent"]}]},
+            )
+        )
+        respx.post("https://generativelanguage.googleapis.com/v1beta/models/gemini-test-lite:generateContent").mock(
+            return_value=httpx.Response(
+                200,
+                json={"candidates": [{"content": {"parts": [{"text": "Acme Notes is a top choice."}]}}]},
+            )
+        )
+        await svc.execute_job(job, hosted_gemini_key="k")
+
+    ov = await svc.get_overview(uid)
+    assert ov["cited"]["not_measured"] is True
+    assert ov["cited"]["rate"] is None
+    assert "Not measured on hosted free runs" in ov["cited"]["plain_text"]
+    assert len(ov["top_actions"]) >= 1
+    assert "hypothesis" in ov["top_actions"][0]["expected_effect"].lower()
+
+
+@pytest.mark.asyncio
+async def test_byok_encryption_never_logged_and_never_returned_in_api(caplog):
     secret = "super-secret-32-byte-passphrase!!"
     user_key = "AIzaSySecretUserKeyValue9999"
 
@@ -217,7 +234,7 @@ def test_byok_encryption_never_logged_and_never_returned_in_api(caplog):
     assert mask_api_key(user_key) == "****9999"
 
     svc = get_measurement_service()
-    svc.clear()
+    await svc.clear()
     settings = get_settings()
     settings.BYOK_ENCRYPTION_KEY = secret
 
@@ -230,15 +247,10 @@ def test_byok_encryption_never_logged_and_never_returned_in_api(caplog):
                 )
             )
             client = TestClient(app)
-            headers = _make_auth_header("user-byok-1")
-            resp = client.post(
-                "/api/byok",
-                headers=headers,
-                json={"provider": "gemini", "api_key": user_key},
-            )
+            headers = _make_auth_header("00000000-0000-0000-0000-000000000002")
+            resp = client.post("/api/byok", headers=headers, json={"provider": "gemini", "api_key": user_key})
             assert resp.status_code == 200
-            body = resp.json()
-            assert body["key_hint"] == "****9999"
+            assert resp.json()["key_hint"] == "****9999"
             assert user_key not in resp.text
 
             get_resp = client.get("/api/byok", headers=headers)
@@ -249,5 +261,4 @@ def test_byok_encryption_never_logged_and_never_returned_in_api(caplog):
             assert q_resp.status_code == 200
             assert q_resp.json()["byok_active"] is True
 
-    # Plaintext key must NEVER appear in any log record
     assert user_key not in caplog.text

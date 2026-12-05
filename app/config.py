@@ -70,6 +70,14 @@ class Settings(BaseSettings):
         ge=1,
         description="Per-user weekly hosted prompt run allowance",
     )
+    SUPABASE_DB_URL: str = Field(
+        default="",
+        description="Supabase Supavisor Transaction Pooler Postgres URL (port 6543) for backend persistence",
+    )
+    DATABASE_URL_TEST: str = Field(
+        default="",
+        description="Optional Postgres test URL for repository contract tests",
+    )
 
     # Server Bind Configuration
     APP_HOST: str = Field(default="0.0.0.0", description="Host binding IP")

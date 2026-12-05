@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Globe } from 'lucide-react';
+import { ArrowRight, Globe, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import {
   Area,
   CartesianGrid,
@@ -13,7 +14,7 @@ import {
 import { KpiStrip, type KpiCell } from '../components/primitives/KpiStrip';
 import { SupportCard } from '../components/primitives/SupportCard';
 import type { MeasurementSpec } from '../components/primitives/MeasurementDrawer';
-import { type OverviewData, getOverviewData } from '../lib/measureApi';
+import { type OverviewData, type RateSummary, getOverviewData } from '../lib/measureApi';
 
 interface OverviewPageProps {
   activeDomain: string;
@@ -57,13 +58,21 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const c = overview?.cited;
   const meta = overview?.measurement_meta;
 
-  const formatRate = (s?: OverviewData['mentioned']) =>
-    !s || s.n === 0 ? '—%' : `${Math.round(s.rate * 100)}%`;
+  const formatRate = (s?: RateSummary) => {
+    if (!s) return '—%';
+    if (s.not_measured || s.rate === null) return 'Not measured';
+    if (s.n === 0) return '—%';
+    return `${Math.round(s.rate * 100)}%`;
+  };
 
-  const formatDelta = (s?: OverviewData['mentioned']) => {
-    if (!s || s.n === 0) return 'Needs prompt runs';
+  const formatDelta = (s?: RateSummary) => {
+    if (!s) return 'Needs prompt runs';
+    if (s.not_measured || s.rate === null) return 'Hosted free runs ungrounded · BYOK can enable';
+    if (s.n === 0) return 'Needs prompt runs';
     if (!s.enough_data) return `Need ${s.runs_needed} more runs for baseline`;
-    return `${s.k} of ${s.n} runs (${Math.round(s.ci_low * 100)}%–${Math.round(s.ci_high * 100)}%)`;
+    const lo = s.ci_low ?? 0;
+    const hi = s.ci_high ?? 0;
+    return `${s.k} of ${s.n} runs (${Math.round(lo * 100)}%–${Math.round(hi * 100)}%)`;
   };
 
   const kpiCells: KpiCell[] = [
@@ -104,7 +113,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       id: 'cited',
       label: 'Cited with URL',
       value: formatRate(c),
-      sublabel: c?.plain_text || 'Domain linked in grounded citations only',
+      sublabel: c?.plain_text || 'Not measured on hosted free runs. BYOK with web search can enable live URL citations.',
       delta: { text: formatDelta(c), isSignificant: false, direction: 'flat' },
       measurement: {
         title: 'Cited with URL (Grounded Runs Only)',
@@ -114,7 +123,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         confidenceInterval: 'Wilson 95% score interval',
         dateWindow: 'Weekly cached runs',
         methodNote:
-          'Only grounded ("With web search") answers can earn Cited credit. Free-tier Model knowledge runs never fabricate URL citations.',
+          'Only grounded ("With web search") answers can earn Cited credit. Standard hosted free-tier runs use Model knowledge only and show Not measured instead of 0%.',
       },
     },
     {
@@ -134,8 +143,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         sampleSize: overview?.total_runs || 0,
         confidenceInterval: 'Minimum 5 runs per baseline',
         dateWindow: 'All recorded runs',
-        methodNote:
-          'Measured via API; may differ from the consumer ChatGPT/Perplexity apps.',
+        methodNote: 'Measured via API; may differ from the consumer ChatGPT/Perplexity apps.',
       },
     },
   ];
@@ -144,6 +152,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     ...pt,
     band: [pt.ci_low_pct, pt.ci_high_pct],
   }));
+  const latestTrend = chartData[chartData.length - 1];
+  const topActions = overview?.top_actions || [];
 
   return (
     <div className="space-y-6">
@@ -155,7 +165,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           How often do AI engines mention, recommend, and cite your site?
         </h1>
         <p className="text-sm text-muted max-w-2xl leading-relaxed">
-          Measured via API; may differ from the consumer ChatGPT/Perplexity apps. Every metric separates Mentioned, Recommended, and Cited with 95% Wilson bounds.
+          Measured via API; may differ from the consumer ChatGPT/Perplexity apps. Unavailable grounded metrics display &ldquo;Not measured&rdquo; rather than misleading zeroes.
         </p>
       </div>
 
@@ -184,16 +194,29 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
       <KpiStrip cells={kpiCells} onInspectMeasurement={onInspectMeasurement} />
 
-      {/* Trend Chart with Wilson Confidence Band + Competitor Panel */}
+      {/* Trend Chart with Wilson Confidence Band + Noise Gating + Competitor Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 bg-surface border border-line rounded-lg p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-medium text-ink">Weekly Mention Rate &amp; 95% Wilson Band</h2>
               <p className="text-xs text-muted">
-                Shaded band shows small-sample uncertainty. Overlapping weeks stay neutral (within noise).
+                Shaded band shows small-sample uncertainty. Overlapping weeks stay neutral.
               </p>
             </div>
+            {latestTrend && (
+              <span
+                className={`text-[11px] font-mono px-2 py-0.5 rounded border ${
+                  latestTrend.within_noise
+                    ? 'text-muted border-line bg-paper'
+                    : 'text-good border-good/30 bg-paper'
+                }`}
+              >
+                {latestTrend.within_noise
+                  ? 'Within normal noise (intervals overlap)'
+                  : 'Signal outside 95% interval'}
+              </span>
+            )}
           </div>
 
           {chartData.length === 0 ? (
@@ -253,11 +276,52 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               onClick={onNavigateFix}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-signal-text hover:underline cursor-pointer"
             >
-              <span>Inspect top 3 plain-language fixes</span>
+              <span>Open Fix Queue</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Top 3 Plain-Language Actions (Audit Failures + Lost Prompts, labeled as Hypotheses) */}
+      <div className="bg-surface border border-line rounded-lg p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-signal" />
+            <h2 className="text-sm font-semibold text-ink">Top 3 Actions This Week</h2>
+          </div>
+          <span className="text-[11px] font-mono text-muted">Audit failures + lost prompts</span>
+        </div>
+
+        {topActions.length === 0 ? (
+          <p className="text-xs text-muted">
+            Run a static audit and sample a few prompts to populate your top 3 concrete actions.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {topActions.map((act, idx) => (
+              <div key={idx} className="bg-paper border border-line rounded-md p-3.5 space-y-2 flex flex-col justify-between">
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded border border-line bg-surface text-muted">
+                    {act.source}
+                  </span>
+                  <h3 className="text-xs font-medium text-ink">{act.title}</h3>
+                  <p className="text-[11px] text-muted leading-relaxed">{act.why}</p>
+                  <p className="text-[11px] font-mono text-ink/80 bg-surface border border-line rounded px-2 py-1">
+                    {act.expected_effect}
+                  </p>
+                </div>
+                <Link
+                  to={act.target}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-signal-text hover:underline pt-1"
+                >
+                  <span>Inspect</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <SupportCard freeChecksLeft={freeChecksLeft} freeChecksLimit={freeChecksLimit} />

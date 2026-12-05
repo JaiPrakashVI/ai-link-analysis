@@ -7,15 +7,18 @@ import {
   Loader2,
   Play,
   Plus,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import type { MeasurementSpec } from '../components/primitives/MeasurementDrawer';
 import { AnswerDrawer } from '../components/measure/AnswerDrawer';
 import {
   type MeasurementRunItem,
+  type QuotaStatus,
   type TrackedPromptItem,
   createPrompt,
   deletePrompt,
+  getQuotaStatus,
   listPromptRuns,
   listPrompts,
   runPromptNow,
@@ -33,11 +36,11 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
   onQuotaChanged,
 }) => {
   const [prompts, setPrompts] = useState<TrackedPromptItem[]>([]);
+  const [quota, setQuota] = useState<QuotaStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
 
-  // Add prompt form
   const [showAdd, setShowAdd] = useState(false);
   const [promptText, setPromptText] = useState('');
   const [brandName, setBrandName] = useState('Crest');
@@ -46,14 +49,14 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
   const region = 'Global';
   const [mode, setMode] = useState<'model_knowledge' | 'web_search'>('model_knowledge');
 
-  // Verbatim drawer
   const [drawerPrompt, setDrawerPrompt] = useState<TrackedPromptItem | null>(null);
   const [drawerRuns, setDrawerRuns] = useState<MeasurementRunItem[]>([]);
 
   const load = async () => {
     try {
-      const items = await listPrompts();
+      const [items, q] = await Promise.all([listPrompts(), getQuotaStatus().catch(() => null)]);
       setPrompts(items);
+      if (q) setQuota(q);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load prompts.');
@@ -97,7 +100,9 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
       await load();
       onQuotaChanged?.();
       if (res.job.status === 'deferred') {
-        setError(res.job.reason || 'Quota reached; remaining runs deferred until midnight Pacific.');
+        setError(res.job.reason || 'Quota reached; remaining runs were deferred safely until midnight Pacific.');
+      } else if (res.job.status === 'failed') {
+        setError(res.job.reason || 'Model unavailable right now. Try another model or add a BYO key.');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Run failed.');
@@ -124,6 +129,8 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
       setDrawerRuns([]);
     }
   };
+
+  const quotaExhausted = Boolean(quota && !quota.byok_active && quota.daily_remaining <= 0);
 
   return (
     <div className="space-y-6">
@@ -170,7 +177,7 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
         </div>
       </div>
 
-      {/* Data-use honesty notice */}
+      {/* Hosted free-tier data-use & quota status */}
       <div className="bg-surface border border-line rounded-md px-3.5 py-2.5 text-xs text-muted flex flex-wrap items-center justify-between gap-2">
         <span>
           <strong className="text-ink">Hosted free-tier note:</strong> Prompts go to Google&apos;s free tier whose terms may let Google use inputs—write prompts like public buyer questions, never secrets.
@@ -184,6 +191,24 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
           <span>Use your own key (BYOK)</span>
         </button>
       </div>
+
+      {quotaExhausted && (
+        <div role="status" className="bg-surface border border-watch rounded-md p-3.5 text-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <div className="font-medium text-watch-text">Daily hosted quota used up ({quota?.daily_used}/{quota?.daily_limit})</div>
+            <p className="text-muted">
+              New hosted runs are queued and deferred safely until midnight Pacific ({quota?.resets_at_pacific}). You can add your own API key anytime to keep running immediately.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenByokModal}
+            className="px-3 py-1.5 rounded bg-signal-fill text-surface text-xs font-medium hover:bg-signal-hover cursor-pointer"
+          >
+            Add BYO key
+          </button>
+        </div>
+      )}
 
       {error && (
         <div role="alert" className="bg-surface border border-signal rounded-md p-3 text-xs text-signal-text flex items-center gap-2">
@@ -236,7 +261,7 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
               />
             </label>
             <label className="block space-y-1 text-xs">
-              <span className="text-muted">Region &amp; competitors (comma-separated)</span>
+              <span className="text-muted">Competitors (comma-separated)</span>
               <input
                 type="text"
                 value={competitors}
@@ -303,23 +328,31 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
               ) : (
                 prompts.map((p) => (
                   <tr key={p.id} className="border-b border-line last:border-b-0 hover:bg-paper/40">
-                    <td className="py-3 px-4 font-medium text-ink max-w-xs">{p.prompt_text}</td>
+                    <td className="py-3 px-4 font-medium text-ink max-w-xs">
+                      <div>{p.prompt_text}</div>
+                      {p.reused_latest && (
+                        <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-mono text-good bg-paper border border-line px-1.5 py-0.5 rounded">
+                          <Sparkles className="w-2.5 h-2.5" />
+                          <span>Reused from a recent run</span>
+                        </span>
+                      )}
+                    </td>
                     <td className="py-3 px-3 font-mono text-[11px] text-muted">
                       {p.mode === 'web_search' ? 'With web search' : 'Model knowledge'}
                     </td>
                     <td className="py-3 px-3 font-mono tabular-nums text-ink">
-                      {p.run_count === 0
+                      {p.run_count === 0 || p.mentioned.rate === null
                         ? '—'
                         : `${Math.round(p.mentioned.rate * 100)}% (${p.mentioned.k}/${p.mentioned.n})`}
                     </td>
                     <td className="py-3 px-3 font-mono tabular-nums text-ink">
-                      {p.run_count === 0
+                      {p.run_count === 0 || p.recommended.rate === null
                         ? '—'
                         : `${Math.round(p.recommended.rate * 100)}% (${p.recommended.k}/${p.recommended.n})`}
                     </td>
                     <td className="py-3 px-3 font-mono tabular-nums text-muted">
-                      {p.mode === 'model_knowledge'
-                        ? 'N/A (ungrounded)'
+                      {p.cited.not_measured || p.cited.rate === null
+                        ? 'Not measured'
                         : p.run_count === 0
                         ? '—'
                         : `${Math.round(p.cited.rate * 100)}% (${p.cited.k}/${p.cited.n})`}
@@ -332,6 +365,13 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
                         >
                           <Clock className="w-3 h-3" />
                           <span>Deferred</span>
+                        </span>
+                      ) : p.job_status === 'failed' ? (
+                        <span
+                          title={p.job_reason}
+                          className="text-[11px] font-mono text-signal-text"
+                        >
+                          Model unavailable
                         </span>
                       ) : (
                         <span className="text-[11px] font-mono text-muted">

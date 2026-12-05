@@ -188,8 +188,17 @@ export const AppShell: React.FC<AppShellProps> = ({
                   className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-md text-xs text-ink hover:bg-subtle transition-colors cursor-pointer text-left"
                 >
                   <KeyRound className="w-3.5 h-3.5 text-muted stroke-[1.5]" />
-                  <span>Bring Your Own Gemini Key</span>
+                  <span>Quick BYOK Key</span>
                 </button>
+
+                <NavLink
+                  to="/settings"
+                  onClick={() => setProfileOpen(false)}
+                  className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-md text-xs text-ink hover:bg-subtle transition-colors"
+                >
+                  <User className="w-3.5 h-3.5 text-muted stroke-[1.5]" />
+                  <span>Settings &amp; Quota</span>
+                </NavLink>
 
                 <a
                   href={BRAND.supportUrl}
