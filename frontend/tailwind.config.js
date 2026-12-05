@@ -17,6 +17,7 @@ export default {
         signal: {
           DEFAULT: '#E8471C',
           hover: '#CF3C14',
+          text: '#B3310E',
           soft: '#FAE9E3',
         },
         good: {

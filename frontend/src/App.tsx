@@ -9,6 +9,7 @@ import {
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { LoginPage } from './pages/LoginPage';
+import { StyleguidePage } from './pages/StyleguidePage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PromptsPage } from './pages/PromptsPage';
@@ -239,6 +240,7 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/styleguide" element={<StyleguidePage />} />
           <Route path="/*" element={<CitelineWorkspace />} />
         </Routes>
       </BrowserRouter>
