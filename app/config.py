@@ -33,6 +33,15 @@ class Settings(BaseSettings):
         default="",
         description="Supabase service role key (strictly backend-only, never exposed to frontend)",
     )
+    PAGESPEED_API_KEY: str = Field(
+        default="",
+        description="Optional Google PageSpeed Insights API key (free tier; skipped when empty)",
+    )
+    AUDIT_CACHE_TTL_SECONDS: int = Field(
+        default=86400,
+        ge=0,
+        description="24-hour cache TTL for static site audits",
+    )
 
     # Server Bind Configuration
     APP_HOST: str = Field(default="0.0.0.0", description="Host binding IP")

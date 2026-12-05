@@ -11,6 +11,8 @@ import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { LoginPage } from './pages/LoginPage';
 import { StyleguidePage } from './pages/StyleguidePage';
 import { OnboardingPage } from './pages/OnboardingPage';
+import { LandingPage } from './pages/LandingPage';
+import { ResultPage } from './pages/ResultPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { PromptsPage } from './pages/PromptsPage';
 import { SourcesPage } from './pages/SourcesPage';
@@ -44,7 +46,8 @@ function CitelineWorkspace() {
   };
 
   const commands: PaletteCommand[] = [
-    { id: 'nav-overview', group: 'Navigate', label: 'Overview', hint: 'Readiness & Top 3', onSelect: () => navigate('/') },
+    { id: 'nav-overview', group: 'Navigate', label: 'Overview', hint: 'Readiness & Top 3', onSelect: () => navigate('/overview') },
+    { id: 'nav-landing', group: 'Navigate', label: 'Public Landing Scan', hint: 'Free static audit', onSelect: () => navigate('/') },
     { id: 'nav-prompts', group: 'Navigate', label: 'Prompts', hint: 'Mentioned · Cited', onSelect: () => navigate('/prompts') },
     { id: 'nav-sources', group: 'Navigate', label: 'Sources', hint: 'Source Stack', onSelect: () => navigate('/sources') },
     { id: 'nav-fix', group: 'Navigate', label: 'Fix', hint: 'Snippets & Schema', onSelect: () => navigate('/fix') },
@@ -88,16 +91,18 @@ function CitelineWorkspace() {
       >
         <Routes>
           <Route
-            path="/"
+            path="/overview"
             element={
-              <OverviewPage
-                activeDomain={activeDomain}
-                freeChecksLeft={freeChecksLeft}
-                freeChecksLimit={10}
-                onRunStaticCheck={handleRunStaticCheck}
-                onInspectMeasurement={setMeasurementSpec}
-                onNavigateFix={() => navigate('/fix')}
-              />
+              <ProtectedRoute>
+                <OverviewPage
+                  activeDomain={activeDomain}
+                  freeChecksLeft={freeChecksLeft}
+                  freeChecksLimit={10}
+                  onRunStaticCheck={handleRunStaticCheck}
+                  onInspectMeasurement={setMeasurementSpec}
+                  onNavigateFix={() => navigate('/fix')}
+                />
+              </ProtectedRoute>
             }
           />
           <Route
@@ -239,6 +244,8 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/r/:id" element={<ResultPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/styleguide" element={<StyleguidePage />} />
           <Route path="/*" element={<CitelineWorkspace />} />

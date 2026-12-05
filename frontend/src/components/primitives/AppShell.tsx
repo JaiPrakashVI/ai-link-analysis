@@ -37,7 +37,7 @@ export interface AppShellProps {
 }
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard },
+  { to: '/overview', label: 'Overview', icon: LayoutDashboard },
   { to: '/prompts', label: 'Prompts', icon: MessageSquareText },
   { to: '/sources', label: 'Sources', icon: Link2 },
   { to: '/fix', label: 'Fix', icon: Wrench },
@@ -243,7 +243,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  end={item.to === '/'}
+                  end={item.to === '/overview'}
                   className={({ isActive }) =>
                     cn(
                       'flex items-center space-x-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors duration-150',
@@ -299,7 +299,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <NavLink
               key={item.to}
               to={item.to}
-              end={item.to === '/'}
+              end={item.to === '/overview'}
               className={({ isActive }) =>
                 cn(
                   'flex flex-col items-center justify-center space-y-0.5 text-[10px] font-medium',

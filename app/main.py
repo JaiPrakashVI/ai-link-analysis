@@ -7,10 +7,13 @@ from fastapi import FastAPI, HTTPException, Request, status, Depends
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from slowapi.errors import RateLimitExceeded
+from slowapi import _rate_limit_exceeded_handler
 import uvicorn
 
 from app.config import get_settings
 from app.auth import AuthenticatedUser, get_current_user
+from app.audit.router import limiter, router as audit_router
 from app.schemas import (
     ErrorResponse,
     HealthResponse,
@@ -73,6 +76,9 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 # Enable Cross-Origin Resource Sharing (CORS)
 app.add_middleware(
     CORSMiddleware,
@@ -81,6 +87,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(audit_router)
 
 
 # ==============================================================================

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0] - 2026-12-06 — Free Static Audit Engine, Landing Scan & Deterministic Fixes (`feat/audit-engine`)
+### Added
+- **Zero-LLM Static Audit Engine (`app/audit/`):** SSRF-safe fetcher (`fetcher.py` with DNS/IP validation, 5-redirect hop re-validation, 2 MB cap, 10s timeout, `Protego` `robots.txt` check, and paste-HTML fallback), 8 deterministic checks (`checks.py` + `crawlers.json`), 24h URL cache, `slowapi` rate limiting, honeypot trap, SSE progress stream, and `1200x630` Pillow PNG share card (`card.py`).
+- **Deterministic Fix Generator (`app/fixes/generator.py`):** Generates copy-ready `robots.txt`, `llms.txt`, `Organization`/`WebSite`/`FAQPage` JSON-LD, meta/canonical tags, and SSR scaffolds with unified diffs, effort tags (`S/M/L`), `"Your facts"` substitution, and `TODO:` placeholders.
+- **Public Landing Scan (`/`) & Result Page (`/r/:id`):** Added `LandingPage.tsx`, `ResultPage.tsx` (`noindex`), `FixCard.tsx` (with `diff` unified diff viewer), and upgraded `AuditPage.tsx` (`/audit`) with history, re-run, score delta comparison, and mark-shipped tracking.
+- **Database Migration:** Added `supabase/migrations/0002_audit_engine.sql` (`public_audits` with RLS and zero `anon` access).
+- **Skills, Tests & Docs:** Added `safe-url-fetching` and `audit-rubric-writing` skills, `tests/test_audit_engine.py`, `tests/test_fixes.py`, updated Playwright e2e + axe suite, and `docs/audit/` (`rubric.md`, `checks.md`, `fixes.md`, `benchmark.md`, `security-threat-model.md`, `sources.md`, `references-p2.md`).
+
 ## [0.2.0] - 2026-12-06 — Citeline Foundation Reboot (`feat/citeline-ui-scaffold`)
 ### Added
 - **Self-hosted Typography:** Bundled `@fontsource/instrument-serif` and `geist` (`Geist-Variable.woff2`, `GeistMono-Variable.woff2`) locally; removed all Google Fonts third-party requests.

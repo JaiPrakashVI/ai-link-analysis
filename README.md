@@ -153,6 +153,17 @@ uvicorn app.main:app --host 0.0.0.0 --port 4000 --reload
 ```
 Access Swagger docs at: [http://localhost:4000/docs](http://localhost:4000/docs)
 
+### 4. Run Citeline Frontend (React + Vite)
+```bash
+cd frontend
+npm install
+npm run dev
+```
+- Public Landing Scan: `/` (zero-LLM static audit via `/api/audit`)
+- Public Result Page: `/r/:id` (`noindex`, share card PNG at `/api/audit/:id/card.png`)
+- Protected Workspace: `/overview`, `/prompts`, `/sources`, `/fix`, `/audit`, `/onboarding`
+- Optional backend env var: `PAGESPEED_API_KEY` (skipped cleanly when unset)
+
 ### 4. Run Citeline Frontend & QA Suite
 ```bash
 cd frontend
