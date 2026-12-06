@@ -572,7 +572,10 @@ def check_basics_indexability(fetch: FetchResult, soup: BeautifulSoup) -> CheckR
     meta_desc_el = soup.find("meta", attrs={"name": re.compile(r"^description$", re.I)})
     meta_desc = _clean_text(meta_desc_el.get("content", "")) if meta_desc_el else ""
 
-    canonical_el = soup.find("link", attrs={"rel": lambda v: v and "canonical" in [x.lower() for x in v]})
+    canonical_el = next(
+        (el for el in soup.find_all("link") if "canonical" in [str(x).lower() for x in (el.get("rel") or [])]),
+        None,
+    )
     canonical_href = _clean_text(canonical_el.get("href", "")) if canonical_el else ""
 
     robots_meta_el = soup.find("meta", attrs={"name": re.compile(r"^robots$", re.I)})

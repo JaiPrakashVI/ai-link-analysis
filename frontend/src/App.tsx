@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, useNavigate } from 'react-router-dom';
 import {
   type ByokStatus,
@@ -13,20 +13,45 @@ import {
   MeasurementDrawer,
   type MeasurementSpec,
 } from './components/primitives/MeasurementDrawer';
+import { ShareExportModal } from './components/ShareExportModal';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
-import { LoginPage } from './pages/LoginPage';
-import { StyleguidePage } from './pages/StyleguidePage';
-import { OnboardingPage } from './pages/OnboardingPage';
 import { LandingPage } from './pages/LandingPage';
-import { ResultPage } from './pages/ResultPage';
-import { OverviewPage } from './pages/OverviewPage';
-import { PromptsPage } from './pages/PromptsPage';
-import { SourcesPage } from './pages/SourcesPage';
-import { FixPage } from './pages/FixPage';
-import { AuditPage } from './pages/AuditPage';
-import { SettingsPage } from './pages/SettingsPage';
 import { X, KeyRound } from 'lucide-react';
+
+// Code-split secondary & authenticated pages so "/" loads minimal JS
+const ResultPage = lazy(() => import('./pages/ResultPage').then((m) => ({ default: m.ResultPage })));
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
+const StyleguidePage = lazy(() => import('./pages/StyleguidePage').then((m) => ({ default: m.StyleguidePage })));
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage })));
+const OverviewPage = lazy(() => import('./pages/OverviewPage').then((m) => ({ default: m.OverviewPage })));
+const PromptsPage = lazy(() => import('./pages/PromptsPage').then((m) => ({ default: m.PromptsPage })));
+const SourcesPage = lazy(() => import('./pages/SourcesPage').then((m) => ({ default: m.SourcesPage })));
+const FixPage = lazy(() => import('./pages/FixPage').then((m) => ({ default: m.FixPage })));
+const AuditPage = lazy(() => import('./pages/AuditPage').then((m) => ({ default: m.AuditPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const SharedReportPage = lazy(() => import('./pages/SharedReportPage').then((m) => ({ default: m.SharedReportPage })));
+const DemoWorkspacePage = lazy(() => import('./pages/DemoWorkspacePage').then((m) => ({ default: m.DemoWorkspacePage })));
+const AdminWatchdogPage = lazy(() => import('./pages/AdminWatchdogPage').then((m) => ({ default: m.AdminWatchdogPage })));
+const AboutPage = lazy(() => import('./pages/PublicInfoPages').then((m) => ({ default: m.AboutPage })));
+const LimitsPage = lazy(() => import('./pages/PublicInfoPages').then((m) => ({ default: m.LimitsPage })));
+const PrivacyPage = lazy(() => import('./pages/PublicInfoPages').then((m) => ({ default: m.PrivacyPage })));
+const TermsPage = lazy(() => import('./pages/PublicInfoPages').then((m) => ({ default: m.TermsPage })));
+const DataInventoryPage = lazy(() => import('./pages/PublicInfoPages').then((m) => ({ default: m.DataInventoryPage })));
+const AccessibilityPage = lazy(() => import('./pages/PublicInfoPages').then((m) => ({ default: m.AccessibilityPage })));
+const ChangelogPage = lazy(() => import('./pages/PublicInfoPages').then((m) => ({ default: m.ChangelogPage })));
+const FeedbackPage = lazy(() => import('./pages/PublicInfoPages').then((m) => ({ default: m.FeedbackPage })));
+const StatusPage = lazy(() => import('./pages/PublicInfoPages').then((m) => ({ default: m.StatusPage })));
+const NotFoundPage = lazy(() => import('./pages/PublicInfoPages').then((m) => ({ default: m.NotFoundPage })));
+
+function RouteFallback() {
+  return (
+    <div className="min-h-[40vh] flex items-center justify-center text-xs font-mono text-muted">
+      Loading view…
+    </div>
+  );
+}
 
 function CitelineWorkspace() {
   const navigate = useNavigate();
@@ -38,6 +63,7 @@ function CitelineWorkspace() {
   const [freeChecksLimit, setFreeChecksLimit] = useState<number>(10);
   const [paletteOpen, setPaletteOpen] = useState<boolean>(false);
   const [measurementSpec, setMeasurementSpec] = useState<MeasurementSpec | null>(null);
+  const [shareOpen, setShareOpen] = useState<boolean>(false);
   const [byokOpen, setByokOpen] = useState<boolean>(false);
   const [byokProvider, setByokProvider] = useState<'gemini' | 'openai_compatible'>('gemini');
   const [byokBaseUrl, setByokBaseUrl] = useState<string>('');
@@ -114,11 +140,14 @@ function CitelineWorkspace() {
   const commands: PaletteCommand[] = [
     { id: 'nav-overview', group: 'Navigate', label: 'Overview', hint: 'Readiness & Top 3', onSelect: () => navigate('/overview') },
     { id: 'nav-landing', group: 'Navigate', label: 'Public Landing Scan', hint: 'Free static audit', onSelect: () => navigate('/') },
+    { id: 'nav-demo', group: 'Navigate', label: 'Sample Workspace (/demo)', hint: 'Read-only example', onSelect: () => navigate('/demo') },
     { id: 'nav-prompts', group: 'Navigate', label: 'Prompts', hint: 'Mentioned · Cited', onSelect: () => navigate('/prompts') },
     { id: 'nav-sources', group: 'Navigate', label: 'Sources', hint: 'Source Stack', onSelect: () => navigate('/sources') },
     { id: 'nav-fix', group: 'Navigate', label: 'Fix', hint: 'Snippets & Schema', onSelect: () => navigate('/fix') },
     { id: 'nav-audit', group: 'Navigate', label: 'Audit', hint: 'Readiness & Rubric', onSelect: () => navigate('/audit') },
+    { id: 'nav-settings', group: 'Navigate', label: 'Settings & Data Rights', hint: 'BYOK, Digest, Export', onSelect: () => navigate('/settings') },
     { id: 'dom-crest', group: 'Domains', label: 'Switch to crest.dxora.com', onSelect: () => setActiveDomain('crest.dxora.com') },
+    { id: 'act-share', group: 'Actions', label: 'Share / Export Report', onSelect: () => setShareOpen(true) },
     { id: 'act-onboard', group: 'Actions', label: 'Run 3-Step Onboarding Setup', onSelect: () => navigate('/onboarding') },
     { id: 'act-byok', group: 'Actions', label: 'Configure BYO Gemini API Key', onSelect: () => setByokOpen(true) },
     {
@@ -153,91 +182,93 @@ function CitelineWorkspace() {
         freeChecksLimit={freeChecksLimit}
         onOpenCommandPalette={() => setPaletteOpen(true)}
         onOpenByokModal={() => setByokOpen(true)}
-        onExportShare={() => navigate('/audit')}
+        onExportShare={() => setShareOpen(true)}
       >
-        <Routes>
-          <Route
-            path="/overview"
-            element={
-              <ProtectedRoute>
-                <OverviewPage
-                  activeDomain={activeDomain}
-                  freeChecksLeft={freeChecksLeft}
-                  freeChecksLimit={10}
-                  onRunStaticCheck={handleRunStaticCheck}
-                  onInspectMeasurement={setMeasurementSpec}
-                  onNavigateFix={() => navigate('/fix')}
-                />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/onboarding"
-            element={
-              <ProtectedRoute>
-                <OnboardingPage onComplete={handleRunStaticCheck} />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/prompts"
-            element={
-              <ProtectedRoute>
-                <PromptsPage
-                  onInspectMeasurement={setMeasurementSpec}
-                  onOpenByokModal={() => setByokOpen(true)}
-                  onQuotaChanged={refreshQuotaAndByok}
-                />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/sources"
-            element={
-              <ProtectedRoute>
-                <SourcesPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/fix"
-            element={
-              <ProtectedRoute>
-                <FixPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/audit"
-            element={
-              <ProtectedRoute>
-                <AuditPage
-                  freeChecksLeft={freeChecksLeft}
-                  freeChecksLimit={freeChecksLimit}
-                  onInspectMeasurement={setMeasurementSpec}
-                  onExportShare={() => {
-                    const payload = { domain: activeDomain, engine, dateWindow, exportedAt: new Date().toISOString() };
-                    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `citeline-${activeDomain}-summary.json`;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                  }}
-                />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/settings"
-            element={
-              <ProtectedRoute>
-                <SettingsPage onQuotaChanged={refreshQuotaAndByok} />
-              </ProtectedRoute>
-            }
-          />
-        </Routes>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route
+              path="/overview"
+              element={
+                <ProtectedRoute>
+                  <OverviewPage
+                    activeDomain={activeDomain}
+                    freeChecksLeft={freeChecksLeft}
+                    freeChecksLimit={10}
+                    onRunStaticCheck={handleRunStaticCheck}
+                    onInspectMeasurement={setMeasurementSpec}
+                    onNavigateFix={() => navigate('/fix')}
+                  />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/onboarding"
+              element={
+                <ProtectedRoute>
+                  <OnboardingPage onComplete={handleRunStaticCheck} />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/prompts"
+              element={
+                <ProtectedRoute>
+                  <PromptsPage
+                    onInspectMeasurement={setMeasurementSpec}
+                    onOpenByokModal={() => setByokOpen(true)}
+                    onQuotaChanged={refreshQuotaAndByok}
+                  />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/sources"
+              element={
+                <ProtectedRoute>
+                  <SourcesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/fix"
+              element={
+                <ProtectedRoute>
+                  <FixPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/audit"
+              element={
+                <ProtectedRoute>
+                  <AuditPage
+                    freeChecksLeft={freeChecksLeft}
+                    freeChecksLimit={freeChecksLimit}
+                    onInspectMeasurement={setMeasurementSpec}
+                    onExportShare={() => setShareOpen(true)}
+                  />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <SettingsPage onQuotaChanged={refreshQuotaAndByok} />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute>
+                  <AdminWatchdogPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
       </AppShell>
 
       <CommandPalette
@@ -249,6 +280,12 @@ function CitelineWorkspace() {
       <MeasurementDrawer
         spec={measurementSpec}
         onClose={() => setMeasurementSpec(null)}
+      />
+
+      <ShareExportModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        activeDomain={activeDomain}
       />
 
       {/* BYOK Modal */}
@@ -363,16 +400,31 @@ function CitelineWorkspace() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/r/:id" element={<ResultPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/styleguide" element={<StyleguidePage />} />
-          <Route path="/*" element={<CitelineWorkspace />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <BrowserRouter>
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/r/:id" element={<ResultPage />} />
+              <Route path="/s/:token" element={<SharedReportPage />} />
+              <Route path="/demo" element={<DemoWorkspacePage />} />
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="/limits" element={<LimitsPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/terms" element={<TermsPage />} />
+              <Route path="/data-inventory" element={<DataInventoryPage />} />
+              <Route path="/accessibility" element={<AccessibilityPage />} />
+              <Route path="/changelog" element={<ChangelogPage />} />
+              <Route path="/feedback" element={<FeedbackPage />} />
+              <Route path="/status" element={<StatusPage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/styleguide" element={<StyleguidePage />} />
+              <Route path="/*" element={<CitelineWorkspace />} />
+            </Routes>
+          </Suspense>
+        </BrowserRouter>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

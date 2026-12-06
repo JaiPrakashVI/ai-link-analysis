@@ -57,6 +57,13 @@ async def create_audit(
 ) -> Dict[str, object]:
     if payload.hp_field:
         raise HTTPException(status_code=400, detail="Invalid request.")
+    if settings.KILL_SWITCH_AUDIT:
+        raise HTTPException(status_code=503, detail="Public site audits are temporarily paused by administrator.")
+    if settings.BLOCKLIST_DOMAINS:
+        blocked = {d.strip().lower() for d in settings.BLOCKLIST_DOMAINS.split(",") if d.strip()}
+        target_lower = payload.url.lower()
+        if any(b in target_lower for b in blocked):
+            raise HTTPException(status_code=403, detail="This domain is on the blocklist.")
 
     try:
         record = await service.run_audit(

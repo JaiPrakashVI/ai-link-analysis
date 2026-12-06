@@ -64,6 +64,9 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   return (
     <div className="min-h-screen flex flex-col bg-paper text-ink">
+      <a href="#main-content" className="skip-link">
+        Skip to content
+      </a>
       {/* 48px Sticky Top Utility Bar */}
       <header className="h-12 sticky top-0 z-30 bg-surface border-b border-line px-4 flex items-center justify-between gap-3">
         <div className="flex items-center space-x-3 min-w-0">
@@ -290,7 +293,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </aside>
 
         {/* Active View Canvas */}
-        <main className="flex-1 min-w-0 pb-20 md:pb-10">
+        <main id="main-content" className="flex-1 min-w-0 pb-20 md:pb-10">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
             {children}
           </div>

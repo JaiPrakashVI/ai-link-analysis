@@ -16,6 +16,7 @@ from app.auth import AuthenticatedUser, get_current_user
 from app.audit.router import limiter, router as audit_router
 from app.collect.router import collect_router
 from app.insight.router import insight_router
+from app.launch.router import launch_router
 from app.measure.router import measure_router
 from app.schemas import (
     ErrorResponse,
@@ -82,19 +83,37 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-# Enable Cross-Origin Resource Sharing (CORS)
+# Strict CORS Allowlist (set CORS_ALLOWED_ORIGINS in Render env)
+_ALLOWED_ORIGINS = [
+    o.strip() for o in settings.CORS_ALLOWED_ORIGINS.split(",") if o.strip()
+] or ["http://localhost:5173", "http://127.0.0.1:5173"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if settings.ENVIRONMENT == "production":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
 
 app.include_router(audit_router)
 app.include_router(measure_router)
 app.include_router(insight_router)
 app.include_router(collect_router)
+app.include_router(launch_router)
 
 
 # ==============================================================================

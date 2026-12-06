@@ -163,6 +163,8 @@ async def run_prompt_now(
     service: MeasurementService = Depends(get_measurement_service),
 ) -> Dict[str, Any]:
     _sync_quota_limits(service, settings)
+    if settings.KILL_SWITCH_HOSTED_LLM and not (await service.get_byok_status(user.id)).get("configured"):
+        raise HTTPException(status_code=503, detail="Hosted LLM runs are temporarily paused; add a BYO key in Settings to run immediately.")
     if not await service.get_prompt(user.id, prompt_id):
         raise HTTPException(status_code=404, detail="Prompt not found.")
     job = await service.enqueue_prompt_runs(user.id, prompt_id, target_runs=payload.runs)

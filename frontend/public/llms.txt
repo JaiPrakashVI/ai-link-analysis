@@ -1,0 +1,21 @@
+# Citeline
+
+> Citeline is a free, donation-supported AI visibility (GEO/AEO) audit and measurement tool for indie founders, small-site owners, creators, and students.
+
+Citeline audits public web pages without LLM calls, measures AI mention/recommendation/citation rates with 95% Wilson confidence intervals across API models and user-pasted answers, maps cited sources into a Source Stack, prioritizes fixes, and attributes cookieless AI referrals.
+
+## Public Pages
+- [Home & Free AI Readiness Audit](https://citeline.vercel.app/): Enter a URL for a zero-LLM static readiness check in seconds.
+- [Interactive Sample Workspace (/demo)](https://citeline.vercel.app/demo): Read-only "Northwind Notes (Sample Data)" walkthrough without signing up.
+- [About & Methodology (/about)](https://citeline.vercel.app/about): Plain-language explanation of Citeline's measurement honesty rules.
+- [Free-Tier Limits & Support (/limits)](https://citeline.vercel.app/limits): Daily hosted quotas, Render/Supabase/Vercel limits, and zero-paywall promise.
+- [Service Status (/status)](https://citeline.vercel.app/status): Live status of static audits, hosted LLM checks, and email digests.
+- [Accessibility Statement (/accessibility)](https://citeline.vercel.app/accessibility): WCAG 2.2 AA commitment and known constraints.
+- [Data Inventory (/data-inventory)](https://citeline.vercel.app/data-inventory): Exact list of stored fields and retention windows.
+- [Privacy Policy Draft (/privacy)](https://citeline.vercel.app/privacy): Plain-language privacy notice (draft for legal review).
+- [Terms of Use Draft (/terms)](https://citeline.vercel.app/terms): Plain-language terms (draft for legal review).
+- [Changelog (/changelog)](https://citeline.vercel.app/changelog): Release history.
+
+## What Citeline Does Not Claim
+- API runs measure configured LLM APIs and user-pasted answers—not private ChatGPT or Perplexity consumer traffic.
+- Passing static readiness checks improves machine readability but never guarantees citations.

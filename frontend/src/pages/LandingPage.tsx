@@ -81,6 +81,9 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-paper text-ink flex flex-col">
+      <a href="#main-content" className="skip-link">
+        Skip to content
+      </a>
       {/* Top Bar */}
       <header className="border-b border-line bg-surface">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
@@ -94,10 +97,16 @@ export const LandingPage: React.FC = () => {
 
           <nav aria-label="Primary" className="flex items-center gap-3 text-xs font-medium">
             <Link
-              to="/styleguide"
+              to="/demo"
               className="text-muted hover:text-ink px-2 py-1 rounded"
             >
-              Rubric & UI
+              Sample Workspace
+            </Link>
+            <Link
+              to="/styleguide"
+              className="hidden sm:inline text-muted hover:text-ink px-2 py-1 rounded"
+            >
+              Rubric &amp; UI
             </Link>
             {user ? (
               <Link
@@ -118,7 +127,7 @@ export const LandingPage: React.FC = () => {
         </div>
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-14">
+      <main id="main-content" className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-14">
         {/* Hero & Single URL Input */}
         <section className="max-w-3xl space-y-6">
           <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-muted">
@@ -321,8 +330,51 @@ export const LandingPage: React.FC = () => {
           </div>
         </section>
 
+        {/* Visible FAQ matching index.html FAQPage JSON-LD */}
+        <section className="space-y-4">
+          <h2 className="font-display text-2xl text-ink">Frequently asked questions</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[
+              {
+                q: 'Does Citeline guarantee more citations in ChatGPT or Perplexity?',
+                a: 'No. Static readiness checks help AI search bots read your page, and prompt runs show 95% confidence ranges from configured APIs and pasted answers—never consumer traffic guarantees.',
+              },
+              {
+                q: 'Is Citeline really free without paid tiers or feature gating?',
+                a: 'Yes. Citeline runs on free-tier infrastructure and voluntary donations. Donations never unlock extra features or priority.',
+              },
+              {
+                q: 'Can I test prompts with my own Gemini or OpenAI-compatible API key?',
+                a: 'Yes. You can add your own API key in Settings. Keys are encrypted at rest with AES-256-GCM, never logged, and never returned.',
+              },
+            ].map((item) => (
+              <div key={item.q} className="bg-surface border border-line rounded-md p-4 space-y-1.5">
+                <h3 className="text-xs font-semibold text-ink">{item.q}</h3>
+                <p className="text-xs text-muted leading-relaxed">{item.a}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
         <SupportCard freeChecksLeft={10} freeChecksLimit={10} />
       </main>
+
+      <footer className="border-t border-line bg-surface text-xs text-muted py-5 px-4">
+        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <span>Citeline — Free, honest AI visibility for solo builders</span>
+          <div className="flex flex-wrap gap-3">
+            <Link to="/demo" className="hover:text-ink">Sample Workspace</Link>
+            <Link to="/about" className="hover:text-ink">About</Link>
+            <Link to="/limits" className="hover:text-ink">Limits</Link>
+            <Link to="/privacy" className="hover:text-ink">Privacy (Draft)</Link>
+            <Link to="/terms" className="hover:text-ink">Terms (Draft)</Link>
+            <Link to="/data-inventory" className="hover:text-ink">Data Inventory</Link>
+            <Link to="/accessibility" className="hover:text-ink">Accessibility</Link>
+            <Link to="/status" className="hover:text-ink">Status</Link>
+            <Link to="/feedback" className="hover:text-ink">Feedback</Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 };

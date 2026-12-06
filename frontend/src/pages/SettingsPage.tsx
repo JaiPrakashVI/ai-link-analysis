@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, CheckCircle2, FileCheck2, KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
+import { BarChart3, CheckCircle2, Download, FileCheck2, KeyRound, Mail, ShieldCheck, Trash2 } from 'lucide-react';
 import {
   type ByokStatus,
   type QuotaStatus,
@@ -19,6 +19,16 @@ import {
   updateFindingStatus,
   verifyReferralInstall,
 } from '../lib/insightApi';
+import {
+  type DigestPref,
+  type DigestPreview,
+  deleteAccountData,
+  downloadExportFile,
+  getDigestPref,
+  getDigestPreview,
+  updateDigestPref,
+} from '../lib/launchApi';
+import { useAuth } from '../context/AuthContext';
 import { SupportCard } from '../components/primitives/SupportCard';
 
 interface SettingsPageProps {
@@ -50,16 +60,26 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onQuotaChanged }) =>
   const [platformTab, setPlatformTab] = useState<'html' | 'vite' | 'wp' | 'shopify'>('html');
   const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
 
+  // Weekly digest & Data Rights state
+  const { signOut } = useAuth();
+  const [digestPref, setDigestPref] = useState<DigestPref>({ email: '', opt_in: false });
+  const [digestPreview, setDigestPreview] = useState<DigestPreview | null>(null);
+  const [digestMsg, setDigestMsg] = useState<string | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState('');
+  const [deleteStatus, setDeleteStatus] = useState<string | null>(null);
+
   const load = async () => {
     try {
-      const [b, q, f, ref] = await Promise.all([
+      const [b, q, f, ref, dp] = await Promise.all([
         getByokStatus().catch(() => ({ configured: false })),
         getQuotaStatus().catch(() => null),
         getFactsAndFindings().catch(() => null),
         getReferralsSummary().catch(() => null),
+        getDigestPref().catch(() => null),
       ]);
       setByok(b);
       if (q) setQuota(q);
+      if (dp) setDigestPref(dp);
       if (f) {
         if (f.fact_sheet.brand_name) setBrandName(f.fact_sheet.brand_name);
         if (f.fact_sheet.founding_year) setFoundingYear(f.fact_sheet.founding_year);
@@ -363,6 +383,133 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onQuotaChanged }) =>
             {saving ? 'Validating & Encrypting…' : 'Validate & Save Key'}
           </button>
         </form>
+      </section>
+
+      {/* Weekly Digest Preferences & In-App Preview */}
+      <section className="bg-surface border border-line rounded-lg p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <Mail className="w-4 h-4 text-signal" />
+          <h2 className="text-sm font-semibold text-ink">Weekly Visibility Digest</h2>
+        </div>
+        <p className="text-xs text-muted leading-relaxed">
+          Plain-language weekly summary with no tracking pixels and one-click signed unsubscribe.
+          {digestPref.email_delivery_enabled
+            ? ' Email delivery is active via Resend.'
+            : ' Email sending is disabled right now—use the in-app preview below at $0 cost.'}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={digestPref.opt_in}
+              onChange={(e) => setDigestPref((p) => ({ ...p, opt_in: e.target.checked }))}
+            />
+            <span>Receive weekly digest</span>
+          </label>
+          <input
+            type="email"
+            aria-label="Digest email address"
+            value={digestPref.email}
+            onChange={(e) => setDigestPref((p) => ({ ...p, email: e.target.value }))}
+            placeholder="you@example.com"
+            className="px-2.5 py-1.5 rounded border border-line bg-paper text-xs text-ink"
+          />
+          <button
+            type="button"
+            onClick={async () => {
+              const saved = await updateDigestPref(digestPref.email, digestPref.opt_in);
+              setDigestPref((p) => ({ ...p, ...saved }));
+              setDigestMsg(saved.opt_in ? 'Digest preference saved (opted in).' : 'Unsubscribed from weekly digest.');
+            }}
+            className="px-3 py-1.5 rounded bg-ink text-surface text-xs font-medium cursor-pointer"
+          >
+            Save preference
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              const prev = await getDigestPreview();
+              setDigestPreview(prev);
+            }}
+            className="px-3 py-1.5 rounded border border-line bg-paper text-xs text-ink cursor-pointer"
+          >
+            Preview this week&apos;s digest
+          </button>
+        </div>
+
+        {digestMsg && <p className="text-xs text-good">{digestMsg}</p>}
+        {digestPreview && (
+          <pre className="bg-paper border border-line rounded p-3 text-[11px] font-mono overflow-x-auto text-ink whitespace-pre-wrap">
+            {digestPreview.text}
+          </pre>
+        )}
+      </section>
+
+      {/* Data Rights: Export & Danger Zone */}
+      <section className="bg-surface border border-line rounded-lg p-5 space-y-4">
+        <div className="flex items-center gap-2">
+          <Download className="w-4 h-4 text-ink" />
+          <h2 className="text-sm font-semibold text-ink">Your Data &amp; Account Deletion</h2>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <button
+            type="button"
+            onClick={() => downloadExportFile('json')}
+            className="px-3 py-1.5 rounded border border-line bg-paper text-ink hover:border-line-strong cursor-pointer"
+          >
+            Export All Data (JSON)
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadExportFile('csv', 'prompts')}
+            className="px-3 py-1.5 rounded border border-line bg-paper text-ink hover:border-line-strong cursor-pointer"
+          >
+            Export Prompts (CSV)
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadExportFile('csv', 'runs')}
+            className="px-3 py-1.5 rounded border border-line bg-paper text-ink hover:border-line-strong cursor-pointer"
+          >
+            Export Runs (CSV)
+          </button>
+        </div>
+
+        <div className="border-t border-line pt-4 space-y-2">
+          <div className="text-xs font-semibold text-signal-text">Danger Zone — Delete account data</div>
+          <p className="text-xs text-muted">
+            Permanently deletes your prompts, runs, pasted answers, BYOK keys, referral site keys, and active share snapshots. Type <code className="font-mono">DELETE MY ACCOUNT</code> to confirm.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              aria-label="Type DELETE MY ACCOUNT to confirm"
+              value={deleteConfirm}
+              onChange={(e) => setDeleteConfirm(e.target.value)}
+              placeholder="DELETE MY ACCOUNT"
+              className="px-2.5 py-1.5 rounded border border-line bg-paper text-xs font-mono text-ink"
+            />
+            <button
+              type="button"
+              disabled={deleteConfirm.trim() !== 'DELETE MY ACCOUNT'}
+              onClick={async () => {
+                try {
+                  const res = await deleteAccountData(deleteConfirm);
+                  setDeleteStatus(`Deleted all owned records (${JSON.stringify(res.counts)}).`);
+                  setDeleteConfirm('');
+                  await signOut();
+                } catch (e2) {
+                  setDeleteStatus(e2 instanceof Error ? e2.message : 'Account deletion failed.');
+                }
+              }}
+              className="px-3 py-1.5 rounded bg-signal-fill text-surface text-xs font-medium disabled:opacity-50 cursor-pointer"
+            >
+              Delete my account and all data
+            </button>
+          </div>
+          {deleteStatus && <p className="text-xs font-mono text-ink">{deleteStatus}</p>}
+        </div>
       </section>
 
       <SupportCard freeChecksLeft={quota?.daily_remaining ?? 10} freeChecksLimit={quota?.daily_limit ?? 10} />

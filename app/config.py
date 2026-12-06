@@ -78,6 +78,42 @@ class Settings(BaseSettings):
         default="",
         description="Optional Postgres test URL for repository contract tests",
     )
+    DIGEST_SIGNING_SECRET: str = Field(
+        default="",
+        description="HMAC secret for signed unsubscribe and feedback tokens via itsdangerous",
+    )
+    EMAIL_ENABLED: bool = Field(
+        default=False,
+        description="Gate outbound digest emails behind verified domain + Resend key",
+    )
+    RESEND_API_KEY: str = Field(
+        default="",
+        description="Optional Resend API key for verified custom-domain weekly digest emails",
+    )
+    EMAIL_FROM: str = Field(
+        default="Citeline <digest@citeline.app>",
+        description="Verified sender address when EMAIL_ENABLED=true",
+    )
+    CORS_ALLOWED_ORIGINS: str = Field(
+        default="http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:4173",
+        description="Comma-separated strict CORS allowlist (set production Vercel origin in Render)",
+    )
+    KILL_SWITCH_AUDIT: bool = Field(
+        default=False,
+        description="Emergency kill switch for public audit URL fetcher",
+    )
+    KILL_SWITCH_HOSTED_LLM: bool = Field(
+        default=False,
+        description="Emergency kill switch for hosted Gemini prompt runs",
+    )
+    BLOCKLIST_DOMAINS: str = Field(
+        default="",
+        description="Comma-separated domains blocked from audit/compare fetching",
+    )
+    ADMIN_USER_ID: str = Field(
+        default="",
+        description="Single Supabase user UUID allowed to access /api/admin/watchdog",
+    )
 
     # Server Bind Configuration
     APP_HOST: str = Field(default="0.0.0.0", description="Host binding IP")
