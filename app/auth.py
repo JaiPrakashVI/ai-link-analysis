@@ -29,7 +29,9 @@ def _get_jwk_client(jwks_url: str) -> PyJWKClient:
 def _decode_supabase_jwt(token: str) -> dict:
     settings = get_settings()
     unverified_header = jwt.get_unverified_header(token)
-    alg = unverified_header.get("alg", "HS256")
+    alg = unverified_header.get("alg", "")
+    if alg not in ("HS256", "RS256", "ES256"):
+        raise jwt.InvalidAlgorithmError(f"Unsupported or disallowed JWT algorithm: {alg!r}")
 
     if alg == "HS256":
         if not settings.SUPABASE_JWT_SECRET:
@@ -37,27 +39,34 @@ def _decode_supabase_jwt(token: str) -> dict:
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="SUPABASE_JWT_SECRET is not configured on the server.",
             )
-        return jwt.decode(
+        payload = jwt.decode(
             token,
             settings.SUPABASE_JWT_SECRET,
             algorithms=["HS256"],
             audience="authenticated",
+            options={"require": ["sub", "aud"]},
+        )
+    else:
+        if not settings.SUPABASE_URL:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="SUPABASE_URL is not configured for asymmetric JWT verification.",
+            )
+        jwks_url = f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/.well-known/jwks.json"
+        signing_key = _get_jwk_client(jwks_url).get_signing_key_from_jwt(token)
+        payload = jwt.decode(
+            token,
+            signing_key.key,
+            algorithms=["RS256", "ES256"],
+            audience="authenticated",
+            options={"require": ["sub", "aud"]},
         )
 
-    if not settings.SUPABASE_URL:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="SUPABASE_URL is not configured for asymmetric JWT verification.",
-        )
-
-    jwks_url = f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1/.well-known/jwks.json"
-    signing_key = _get_jwk_client(jwks_url).get_signing_key_from_jwt(token)
-    return jwt.decode(
-        token,
-        signing_key.key,
-        algorithms=["RS256", "ES256"],
-        audience="authenticated",
-    )
+    if settings.SUPABASE_URL and "iss" in payload:
+        expected_iss = f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1"
+        if payload.get("iss") != expected_iss:
+            raise jwt.InvalidIssuerError("JWT issuer does not match configured Supabase project.")
+    return payload
 
 
 async def get_current_user(

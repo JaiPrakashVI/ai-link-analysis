@@ -1,0 +1,125 @@
+{
+  "version": "2026-12-06",
+  "last_verified": "2026-12-06",
+  "crawlers": [
+    {
+      "user_agent": "OAI-SearchBot",
+      "operator": "OpenAI",
+      "role": "search",
+      "description": "Indexes pages for ChatGPT Search links and citations.",
+      "source": "https://platform.openai.com/docs/bots"
+    },
+    {
+      "user_agent": "GPTBot",
+      "operator": "OpenAI",
+      "role": "training",
+      "description": "Crawls web content for OpenAI foundation model training.",
+      "source": "https://platform.openai.com/docs/bots"
+    },
+    {
+      "user_agent": "ChatGPT-User",
+      "operator": "OpenAI",
+      "role": "user-fetch",
+      "description": "Fetches a specific page on-demand when a ChatGPT user asks about a link.",
+      "source": "https://platform.openai.com/docs/bots"
+    },
+    {
+      "user_agent": "Claude-SearchBot",
+      "operator": "Anthropic",
+      "role": "search",
+      "description": "Indexes pages for Claude search results and citations.",
+      "source": "https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"
+    },
+    {
+      "user_agent": "ClaudeBot",
+      "operator": "Anthropic",
+      "role": "training",
+      "description": "Crawls web content for Anthropic model training.",
+      "source": "https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"
+    },
+    {
+      "user_agent": "Claude-User",
+      "operator": "Anthropic",
+      "role": "user-fetch",
+      "description": "Fetches pages on-demand during user-initiated Claude conversations.",
+      "source": "https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"
+    },
+    {
+      "user_agent": "PerplexityBot",
+      "operator": "Perplexity",
+      "role": "search",
+      "description": "Builds Perplexity's search index for cited answers.",
+      "source": "https://docs.perplexity.ai/guides/bots"
+    },
+    {
+      "user_agent": "Perplexity-User",
+      "operator": "Perplexity",
+      "role": "user-fetch",
+      "description": "User-triggered page fetcher for live Perplexity queries.",
+      "source": "https://docs.perplexity.ai/guides/bots"
+    },
+    {
+      "user_agent": "Googlebot",
+      "operator": "Google",
+      "role": "search",
+      "description": "Primary Google Search & AI Overviews crawler.",
+      "source": "https://developers.google.com/search/docs/crawling-indexing/overview-google-crawlers"
+    },
+    {
+      "user_agent": "Google-Extended",
+      "operator": "Google",
+      "role": "training",
+      "description": "Control token opting out of Gemini/Vertex AI training without blocking Search.",
+      "source": "https://developers.google.com/search/docs/crawling-indexing/overview-google-crawlers"
+    },
+    {
+      "user_agent": "Applebot",
+      "operator": "Apple",
+      "role": "search",
+      "description": "Crawls for Siri, Spotlight, and Safari search.",
+      "source": "https://support.apple.com/en-us/119829"
+    },
+    {
+      "user_agent": "Applebot-Extended",
+      "operator": "Apple",
+      "role": "training",
+      "description": "Control token opting out of Apple Intelligence model training.",
+      "source": "https://support.apple.com/en-us/119829"
+    },
+    {
+      "user_agent": "CCBot",
+      "operator": "Common Crawl",
+      "role": "training",
+      "description": "Open web archive widely used in LLM pre-training datasets.",
+      "source": "https://commoncrawl.org/faq"
+    },
+    {
+      "user_agent": "Bytespider",
+      "operator": "ByteDance",
+      "role": "training",
+      "description": "ByteDance crawler used for search and AI training pipelines.",
+      "source": "https://www.rfc-editor.org/rfc/rfc9309"
+    },
+    {
+      "user_agent": "meta-externalagent",
+      "operator": "Meta",
+      "role": "training",
+      "description": "Crawls web content for Meta AI model training and indexing.",
+      "source": "https://developers.facebook.com/docs/sharing/webmasters/web-crawlers"
+    },
+    {
+      "user_agent": "Amazonbot",
+      "operator": "Amazon",
+      "role": "search",
+      "description": "Supports Alexa answers and Amazon search/AI services.",
+      "source": "https://developer.amazon.com/support/amazonbot"
+    },
+    {
+      "user_agent": "cohere-ai",
+      "operator": "Cohere",
+      "role": "training",
+      "description": "Collects text data for Cohere language models.",
+      "source": "https://www.rfc-editor.org/rfc/rfc9309"
+    }
+  ]
+}

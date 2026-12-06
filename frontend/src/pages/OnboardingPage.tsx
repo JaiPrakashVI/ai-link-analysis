@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, Plus, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Plus, RefreshCw, X } from 'lucide-react';
+import { createPrompt, suggestOnboardingPrompts } from '../lib/measureApi';
 
 const ONBOARDING_STORAGE_KEY = 'citeline_onboarding_state';
 
@@ -56,6 +57,29 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ onComplete }) =>
     }
   });
   const [newCompetitor, setNewCompetitor] = useState('');
+  const [suggestSource, setSuggestSource] = useState<string>('template');
+  const [suggesting, setSuggesting] = useState<boolean>(false);
+  const [saving, setSaving] = useState<boolean>(false);
+
+  const handleLoadSuggestions = async () => {
+    setSuggesting(true);
+    try {
+      const res = await suggestOnboardingPrompts({ brand_name: state.brandName || 'My Site' });
+      setSuggestSource(res.source);
+      setState((s) => ({
+        ...s,
+        prompts: res.suggestions.map((text, idx) => ({
+          id: `p-${idx + 1}`,
+          text,
+          selected: true,
+        })),
+      }));
+    } catch {
+      setSuggestSource('template_fallback');
+    } finally {
+      setSuggesting(false);
+    }
+  };
 
   useEffect(() => {
     localStorage.setItem(ONBOARDING_STORAGE_KEY, JSON.stringify(state));
@@ -71,10 +95,31 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ onComplete }) =>
     setNewCompetitor('');
   };
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
+    setSaving(true);
     localStorage.setItem(ONBOARDING_STORAGE_KEY, JSON.stringify({ ...state, completed: true }));
+    let hostname = 'crest.dxora.com';
+    try {
+      hostname = new URL(state.siteUrl).hostname;
+    } catch {
+      // ignore
+    }
+    const chosen = state.prompts.filter((p) => p.selected).slice(0, 10);
+    await Promise.allSettled(
+      chosen.map((p) =>
+        createPrompt({
+          domain: hostname,
+          brand_name: state.brandName || hostname,
+          prompt_text: p.text,
+          competitors: state.competitors,
+          region: state.region,
+          mode: 'model_knowledge',
+        })
+      )
+    );
+    setSaving(false);
     onComplete?.(state.siteUrl);
-    navigate('/');
+    navigate('/overview');
   };
 
   return (
@@ -186,13 +231,24 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ onComplete }) =>
       {/* Step 2: Approve ~10 Suggested Prompts */}
       {state.step === 2 && (
         <div className="bg-surface border border-line rounded-lg divide-y divide-line">
-          <div className="px-4 py-3 bg-paper/60 flex items-center justify-between text-xs">
+          <div className="px-4 py-3 bg-paper/60 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-ink">
-              Suggested buyer questions (mock data)
+              Suggested buyer questions ({suggestSource === 'gemini' ? 'Tailored via Gemini' : 'Curated templates'})
             </span>
-            <span className="font-mono text-muted tabular-nums">
-              {selectedPromptCount} of {state.prompts.length} selected
-            </span>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleLoadSuggestions}
+                disabled={suggesting}
+                className="inline-flex items-center gap-1 font-mono text-[11px] text-signal-text hover:underline cursor-pointer"
+              >
+                <RefreshCw className={`w-3 h-3 ${suggesting ? 'animate-spin' : ''}`} />
+                <span>{suggesting ? 'Suggesting…' : 'Refresh suggestions'}</span>
+              </button>
+              <span className="font-mono text-muted tabular-nums">
+                {selectedPromptCount} of {state.prompts.length} selected
+              </span>
+            </div>
           </div>
           {state.prompts.map((p) => (
             <div key={p.id} className="px-4 py-2.5 flex items-center gap-3">
@@ -247,7 +303,7 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ onComplete }) =>
 
           <div className="space-y-2">
             <span className="text-xs font-medium text-ink block">
-              Engines to include (placeholder preview)
+              Engines to include
             </span>
             {[
               { id: 'static-audit', label: 'Static AI Readiness Check', note: 'Free · 0 LLM calls' },
@@ -312,11 +368,12 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ onComplete }) =>
         ) : (
           <button
             type="button"
+            disabled={saving}
             onClick={handleFinish}
-            className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-md bg-signal-fill text-surface text-xs font-medium hover:bg-signal-hover cursor-pointer"
+            className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-md bg-signal-fill text-surface text-xs font-medium hover:bg-signal-hover disabled:opacity-60 cursor-pointer"
           >
             <Check className="w-3.5 h-3.5" />
-            <span>Finish &amp; Go to Overview</span>
+            <span>{saving ? 'Saving prompts…' : 'Finish & Go to Overview'}</span>
           </button>
         )}
       </div>

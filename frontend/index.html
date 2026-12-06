@@ -4,10 +4,116 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Citeline — AI Visibility &amp; Readiness</title>
+    <title>Citeline — Free AI Visibility &amp; GEO Readiness Audit</title>
+    <meta
+      name="description"
+      content="Free, donation-supported AI visibility (GEO/AEO) audit and measurement tool for indie founders, small-site owners, creators, and students. Honest ranges, zero paywalls."
+    />
+    <link rel="canonical" href="https://citeline.vercel.app/" />
+    <meta property="og:title" content="Citeline — Free AI Visibility &amp; GEO Readiness Audit" />
+    <meta
+      property="og:description"
+      content="See how AI answer engines mention, recommend, and cite your site—with sample sizes, 95% confidence ranges, and copy-ready fixes."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://citeline.vercel.app/" />
+    <meta property="og:image" content="https://citeline.vercel.app/og-template.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Citeline — Free AI Visibility &amp; GEO Readiness Audit" />
+    <meta
+      name="twitter:description"
+      content="Check AI crawler access, raw HTML readability, and JSON-LD schema for free—no signup, no paywalls."
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "Citeline",
+            "url": "https://citeline.vercel.app",
+            "sameAs": ["https://buymeatea.in/jaiprakash"]
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "Citeline",
+            "applicationCategory": "DeveloperApplication",
+            "operatingSystem": "Web",
+            "description": "Free, donation-supported AI readiness audit and visibility tracker showing Mentioned, Recommended, and Cited rates with confidence intervals.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Does Citeline guarantee more citations in ChatGPT or Perplexity?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No. Static readiness checks help AI search bots read your page, and prompt runs show 95% confidence ranges from configured APIs and pasted answers—never consumer traffic guarantees."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is Citeline really free without paid tiers or feature gating?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Citeline runs on free-tier infrastructure and voluntary donations. Donations never unlock extra features or priority."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I test prompts with my own Gemini or OpenAI-compatible API key?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. You can add your own API key in Settings. Keys are encrypted at rest with AES-256-GCM, never logged, and never returned."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body class="bg-paper text-ink antialiased selection:bg-signal selection:text-surface">
-    <div id="root"></div>
+    <div id="root">
+      <noscript>
+        <main>
+          <article>
+            <h1>Citeline — See if AI answer engines can read, trust, and cite your site</h1>
+            <p>
+              Built by Jai Prakash for indie founders, small-site owners, creators, and students. Published 2026-12-06.
+              Citeline checks robots.txt, raw HTML visibility, JSON-LD schema, and answer-readiness for free without LLM calls.
+            </p>
+            <h2>What does Citeline measure?</h2>
+            <p>
+              Citeline checks whether AI search bots (OAI-SearchBot, Claude-SearchBot, PerplexityBot) are allowed, whether your copy is visible in raw HTML, and tracks Mentioned, Recommended, and Cited rates with 95% Wilson confidence intervals across API runs and pasted answers.
+            </p>
+            <h2>Is Citeline free without paid tiers or feature gating?</h2>
+            <p>
+              Yes. Citeline runs on free-tier infrastructure and voluntary donations via Buy Me a Tea. Donations never unlock extra features or priority.
+            </p>
+            <ul>
+              <li>Free AI Readiness Audit without signup or LLM tokens</li>
+              <li>Mentioned, Recommended, and Cited metrics with confidence ranges</li>
+              <li>Source Stack map, Fix Queue, and cookieless AI referral attribution</li>
+            </ul>
+            <nav>
+              <a href="/demo">Sample Workspace</a>
+              <a href="/about">About</a>
+              <a href="/limits">Limits</a>
+              <a href="/privacy">Privacy</a>
+              <a href="/terms">Terms</a>
+              <a href="/feedback">Contact &amp; Feedback</a>
+            </nav>
+          </article>
+        </main>
+      </noscript>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

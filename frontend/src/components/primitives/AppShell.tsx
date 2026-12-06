@@ -37,7 +37,7 @@ export interface AppShellProps {
 }
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Overview', icon: LayoutDashboard },
+  { to: '/overview', label: 'Overview', icon: LayoutDashboard },
   { to: '/prompts', label: 'Prompts', icon: MessageSquareText },
   { to: '/sources', label: 'Sources', icon: Link2 },
   { to: '/fix', label: 'Fix', icon: Wrench },
@@ -64,6 +64,9 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   return (
     <div className="min-h-screen flex flex-col bg-paper text-ink">
+      <a href="#main-content" className="skip-link">
+        Skip to content
+      </a>
       {/* 48px Sticky Top Utility Bar */}
       <header className="h-12 sticky top-0 z-30 bg-surface border-b border-line px-4 flex items-center justify-between gap-3">
         <div className="flex items-center space-x-3 min-w-0">
@@ -188,8 +191,17 @@ export const AppShell: React.FC<AppShellProps> = ({
                   className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-md text-xs text-ink hover:bg-subtle transition-colors cursor-pointer text-left"
                 >
                   <KeyRound className="w-3.5 h-3.5 text-muted stroke-[1.5]" />
-                  <span>Bring Your Own Gemini Key</span>
+                  <span>Quick BYOK Key</span>
                 </button>
+
+                <NavLink
+                  to="/settings"
+                  onClick={() => setProfileOpen(false)}
+                  className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-md text-xs text-ink hover:bg-subtle transition-colors"
+                >
+                  <User className="w-3.5 h-3.5 text-muted stroke-[1.5]" />
+                  <span>Settings &amp; Quota</span>
+                </NavLink>
 
                 <a
                   href={BRAND.supportUrl}
@@ -243,7 +255,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  end={item.to === '/'}
+                  end={item.to === '/overview'}
                   className={({ isActive }) =>
                     cn(
                       'flex items-center space-x-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors duration-150',
@@ -281,7 +293,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </aside>
 
         {/* Active View Canvas */}
-        <main className="flex-1 min-w-0 pb-20 md:pb-10">
+        <main id="main-content" className="flex-1 min-w-0 pb-20 md:pb-10">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
             {children}
           </div>
@@ -299,7 +311,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <NavLink
               key={item.to}
               to={item.to}
-              end={item.to === '/'}
+              end={item.to === '/overview'}
               className={({ isActive }) =>
                 cn(
                   'flex flex-col items-center justify-center space-y-0.5 text-[10px] font-medium',
