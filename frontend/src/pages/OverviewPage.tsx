@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Globe, Sparkles } from 'lucide-react';
+import { ArrowRight, BarChart3, Globe, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
   Area,
   CartesianGrid,
   ComposedChart,
   Line,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -15,6 +16,12 @@ import { KpiStrip, type KpiCell } from '../components/primitives/KpiStrip';
 import { SupportCard } from '../components/primitives/SupportCard';
 import type { MeasurementSpec } from '../components/primitives/MeasurementDrawer';
 import { type OverviewData, type RateSummary, getOverviewData } from '../lib/measureApi';
+import {
+  type FixEventMarker,
+  type ReferralsSummary,
+  getFixQueue,
+  getReferralsSummary,
+} from '../lib/insightApi';
 
 interface OverviewPageProps {
   activeDomain: string;
@@ -37,13 +44,13 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
     activeDomain === 'No domain selected' ? '' : `https://${activeDomain}`
   );
   const [overview, setOverview] = useState<OverviewData | null>(null);
+  const [markers, setMarkers] = useState<FixEventMarker[]>([]);
+  const [referrals, setReferrals] = useState<ReferralsSummary | null>(null);
 
   useEffect(() => {
-    getOverviewData()
-      .then(setOverview)
-      .catch(() => {
-        // Keep clean empty state if backend has no runs yet
-      });
+    getOverviewData().then(setOverview).catch(() => {});
+    getFixQueue().then((f) => setMarkers(f.markers || [])).catch(() => {});
+    getReferralsSummary().then(setReferrals).catch(() => {});
   }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -105,8 +112,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         sampleSize: r?.n || 0,
         confidenceInterval: 'Wilson 95% score interval',
         dateWindow: 'Weekly cached runs',
-        methodNote:
-          'Heuristic: counts runs where your brand appears in a recommendation list or near recommend/best/top language.',
+        methodNote: 'Heuristic: counts runs where your brand appears in a recommendation list or near recommend/best/top language.',
       },
     },
     {
@@ -122,8 +128,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         sampleSize: c?.n || 0,
         confidenceInterval: 'Wilson 95% score interval',
         dateWindow: 'Weekly cached runs',
-        methodNote:
-          'Only grounded ("With web search") answers can earn Cited credit. Standard hosted free-tier runs use Model knowledge only and show Not measured instead of 0%.',
+        methodNote: 'Standard hosted free-tier runs use Model knowledge only and show Not measured instead of 0%.',
       },
     },
     {
@@ -194,14 +199,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
       <KpiStrip cells={kpiCells} onInspectMeasurement={onInspectMeasurement} />
 
-      {/* Trend Chart with Wilson Confidence Band + Noise Gating + Competitor Panel */}
+      {/* Trend Chart with Wilson Band, Shipped Markers & Competitor Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2 bg-surface border border-line rounded-lg p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-medium text-ink">Weekly Mention Rate &amp; 95% Wilson Band</h2>
               <p className="text-xs text-muted">
-                Shaded band shows small-sample uncertainty. Overlapping weeks stay neutral.
+                Shaded band shows small-sample uncertainty. Shipped fix markers appear as dashed vertical lines.
               </p>
             </div>
             {latestTrend && (
@@ -231,59 +236,94 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   <XAxis dataKey="week" tick={{ fontSize: 11, fill: '#6B675C' }} />
                   <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: '#6B675C' }} unit="%" />
                   <Tooltip />
-                  <Area
-                    type="monotone"
-                    dataKey="band"
-                    stroke="none"
-                    fill="#E8471C"
-                    fillOpacity={0.14}
-                    name="95% Wilson band"
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="rate_pct"
-                    stroke="#CF3C14"
-                    strokeWidth={2}
-                    dot={{ r: 3 }}
-                    name="Mentioned %"
-                  />
+                  {markers.length > 0 && chartData.length > 0 && (
+                    <ReferenceLine
+                      x={chartData[chartData.length - 1].week}
+                      stroke="#E8471C"
+                      strokeDasharray="4 4"
+                      label={{ value: `${markers.length} fix shipped`, fill: '#B3310E', fontSize: 10 }}
+                    />
+                  )}
+                  <Area type="monotone" dataKey="band" stroke="none" fill="#E8471C" fillOpacity={0.14} name="95% Wilson band" />
+                  <Line type="monotone" dataKey="rate_pct" stroke="#CF3C14" strokeWidth={2} dot={{ r: 3 }} name="Mentioned %" />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
           )}
+
+          {markers.length > 0 && (
+            <div className="border-t border-line pt-2.5 space-y-1">
+              <div className="text-[10px] font-mono uppercase text-muted">Shipped Fix Markers (text alternative)</div>
+              <ul className="space-y-1 text-xs">
+                {markers.slice(0, 4).map((mk) => (
+                  <li key={mk.id} className="font-mono text-[11px] text-ink">
+                    <span className="text-signal-text mr-2">{mk.shipped_date}</span>
+                    <span>{mk.title}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
 
-        <div className="bg-surface border border-line rounded-lg p-4 space-y-3">
-          <h2 className="text-sm font-medium text-ink">Competitor Mentions Observed</h2>
-          {!overview || overview.competitors.length === 0 ? (
-            <p className="text-xs text-muted leading-relaxed">
-              No competitor mentions recorded yet. Add competitor names to your prompts to compare share across runs.
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {overview.competitors.map((comp) => (
-                <li key={comp.name} className="flex items-center justify-between text-xs border-b border-line pb-1.5 last:border-b-0">
-                  <span className="font-medium text-ink">{comp.name}</span>
-                  <span className="font-mono text-muted">{comp.mentions} mentions</span>
-                </li>
-              ))}
-            </ul>
-          )}
+        <div className="space-y-4">
+          <div className="bg-surface border border-line rounded-lg p-4 space-y-3">
+            <h2 className="text-sm font-medium text-ink">Competitor Mentions Observed</h2>
+            {!overview || overview.competitors.length === 0 ? (
+              <p className="text-xs text-muted leading-relaxed">
+                No competitor mentions recorded yet. Add competitor names to your prompts to compare share across runs.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {overview.competitors.map((comp) => (
+                  <li key={comp.name} className="flex items-center justify-between text-xs border-b border-line pb-1.5 last:border-b-0">
+                    <span className="font-medium text-ink">{comp.name}</span>
+                    <span className="font-mono text-muted">{comp.mentions} mentions</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="pt-2 border-t border-line">
+              <button type="button" onClick={onNavigateFix} className="inline-flex items-center gap-1.5 text-xs font-medium text-signal-text hover:underline cursor-pointer">
+                <span>Open Fix Queue</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
 
-          <div className="pt-2 border-t border-line">
-            <button
-              type="button"
-              onClick={onNavigateFix}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-signal-text hover:underline cursor-pointer"
-            >
-              <span>Open Fix Queue</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+          {/* Privacy-First AI Referrals Card */}
+          <div className="bg-surface border border-line rounded-lg p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <BarChart3 className="w-4 h-4 text-signal" />
+                <h2 className="text-sm font-medium text-ink">AI Referral Visits</h2>
+              </div>
+              <Link to="/settings" className="text-[11px] font-mono text-signal-text hover:underline">
+                Snippet
+              </Link>
+            </div>
+            <div className="font-display text-2xl text-ink tabular-nums">
+              {referrals?.total_ai_visits ?? 0}
+              <span className="text-xs font-sans text-muted ml-2">AI visits</span>
+            </div>
+            <p className="text-[11px] text-muted leading-relaxed">
+              {referrals?.honesty_note || 'At least this many visits: blockers, GPC/DNT, and cold starts can hide some.'}
+            </p>
+            {referrals && referrals.by_category.length > 0 && (
+              <div className="space-y-1 pt-1 border-t border-line text-xs">
+                {referrals.by_category.slice(0, 4).map((row) => (
+                  <div key={row.category} className="flex justify-between font-mono text-[11px]">
+                    <span className="text-ink">{row.category}</span>
+                    <span className="text-muted">{row.visits}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Top 3 Plain-Language Actions (Audit Failures + Lost Prompts, labeled as Hypotheses) */}
+      {/* Top 3 Actions */}
       <div className="bg-surface border border-line rounded-lg p-5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -311,10 +351,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                     {act.expected_effect}
                   </p>
                 </div>
-                <Link
-                  to={act.target}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-signal-text hover:underline pt-1"
-                >
+                <Link to={act.target} className="inline-flex items-center gap-1 text-[11px] font-medium text-signal-text hover:underline pt-1">
                   <span>Inspect</span>
                   <ArrowRight className="w-3 h-3" />
                 </Link>

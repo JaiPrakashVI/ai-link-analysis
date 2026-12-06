@@ -1,0 +1,12 @@
+{
+  "version": "2026-12-06",
+  "last_verified": "2026-12-06",
+  "referrers": [
+    { "category": "chatgpt", "hosts": ["chatgpt.com", "chat.openai.com"], "utm_sources": ["chatgpt.com", "openai"] },
+    { "category": "perplexity", "hosts": ["perplexity.ai", "www.perplexity.ai"], "utm_sources": ["perplexity.ai", "perplexity"] },
+    { "category": "gemini", "hosts": ["gemini.google.com", "bard.google.com"], "utm_sources": ["gemini", "gemini.google.com"] },
+    { "category": "copilot", "hosts": ["copilot.microsoft.com", "bing.com/chat"], "utm_sources": ["copilot", "copilot.microsoft.com"] },
+    { "category": "claude", "hosts": ["claude.ai"], "utm_sources": ["claude", "claude.ai"] },
+    { "category": "other-ai", "hosts": ["chat.mistral.ai", "duck.ai", "search.brave.com", "grok.com", "grok.x.ai", "you.com", "phind.com", "kagi.com"], "utm_sources": ["mistral", "grok", "you.com"] }
+  ]
+}

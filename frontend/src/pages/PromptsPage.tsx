@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
+  ClipboardPaste,
   Clock,
   Eye,
+  GitCompare,
   KeyRound,
   Loader2,
   Play,
@@ -12,6 +15,11 @@ import {
 } from 'lucide-react';
 import type { MeasurementSpec } from '../components/primitives/MeasurementDrawer';
 import { AnswerDrawer } from '../components/measure/AnswerDrawer';
+import {
+  ComparePagesModal,
+  DriftModal,
+  PasteAnswerModal,
+} from '../components/insight/PromptsInsightPanels';
 import {
   type MeasurementRunItem,
   type QuotaStatus,
@@ -39,6 +47,7 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
   const [quota, setQuota] = useState<QuotaStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
 
   const [showAdd, setShowAdd] = useState(false);
@@ -51,6 +60,9 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
 
   const [drawerPrompt, setDrawerPrompt] = useState<TrackedPromptItem | null>(null);
   const [drawerRuns, setDrawerRuns] = useState<MeasurementRunItem[]>([]);
+  const [pastePrompt, setPastePrompt] = useState<TrackedPromptItem | null>(null);
+  const [comparePrompt, setComparePrompt] = useState<TrackedPromptItem | null>(null);
+  const [driftPrompt, setDriftPrompt] = useState<TrackedPromptItem | null>(null);
 
   const load = async () => {
     try {
@@ -143,7 +155,7 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
             Which buyer questions mention, recommend, or cite you?
           </h1>
           <p className="text-sm text-muted max-w-2xl leading-relaxed">
-            One AI answer is noise. Citeline runs each question multiple times and reports Mentioned, Recommended, and Cited rates separately with 95% Wilson intervals.
+            Run multi-sample API checks, paste real consumer-app answers (0 quota), compare pages structurally, or test paraphrase sensitivity.
           </p>
         </div>
 
@@ -167,7 +179,7 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
                 confidenceInterval: 'Wilson 95% score interval (z = 1.96)',
                 dateWindow: 'Weekly cached window',
                 methodNote:
-                  'Measured via API; may differ from the consumer ChatGPT/Perplexity apps. Only grounded runs can mark Cited with URLs.',
+                  'Every row is labeled by provenance (api-grounded, model-knowledge, or user-pasted).',
               })
             }
             className="text-xs font-mono px-2.5 py-1.5 rounded-md bg-surface border border-line text-muted hover:text-ink cursor-pointer"
@@ -177,7 +189,6 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
         </div>
       </div>
 
-      {/* Hosted free-tier data-use & quota status */}
       <div className="bg-surface border border-line rounded-md px-3.5 py-2.5 text-xs text-muted flex flex-wrap items-center justify-between gap-2">
         <span>
           <strong className="text-ink">Hosted free-tier note:</strong> Prompts go to Google&apos;s free tier whose terms may let Google use inputs—write prompts like public buyer questions, never secrets.
@@ -197,16 +208,18 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
           <div className="space-y-0.5">
             <div className="font-medium text-watch-text">Daily hosted quota used up ({quota?.daily_used}/{quota?.daily_limit})</div>
             <p className="text-muted">
-              New hosted runs are queued and deferred safely until midnight Pacific ({quota?.resets_at_pacific}). You can add your own API key anytime to keep running immediately.
+              New hosted runs are queued and deferred safely until midnight Pacific ({quota?.resets_at_pacific}). You can still paste answers with 0 quota.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onOpenByokModal}
-            className="px-3 py-1.5 rounded bg-signal-fill text-surface text-xs font-medium hover:bg-signal-hover cursor-pointer"
-          >
+          <button type="button" onClick={onOpenByokModal} className="px-3 py-1.5 rounded bg-signal-fill text-surface text-xs font-medium cursor-pointer">
             Add BYO key
           </button>
+        </div>
+      )}
+
+      {notice && (
+        <div className="bg-surface border border-good/40 rounded-md p-3 text-xs text-good">
+          {notice}
         </div>
       )}
 
@@ -222,74 +235,35 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label className="block space-y-1 text-xs sm:col-span-2">
               <span className="text-muted">Buyer question</span>
-              <input
-                type="text"
-                required
-                value={promptText}
-                onChange={(e) => setPromptText(e.target.value)}
-                placeholder="What is the best lightweight analytics tool for indie founders?"
-                className="w-full px-3 py-2 rounded border border-line bg-paper text-xs text-ink"
-              />
+              <input type="text" required value={promptText} onChange={(e) => setPromptText(e.target.value)} placeholder="What is the best lightweight analytics tool for indie founders?" className="w-full px-3 py-2 rounded border border-line bg-paper text-xs text-ink" />
             </label>
             <label className="block space-y-1 text-xs">
               <span className="text-muted">Run mode</span>
-              <select
-                value={mode}
-                onChange={(e) => setMode(e.target.value as 'model_knowledge' | 'web_search')}
-                className="w-full px-3 py-2 rounded border border-line bg-paper text-xs text-ink"
-              >
+              <select value={mode} onChange={(e) => setMode(e.target.value as 'model_knowledge' | 'web_search')} className="w-full px-3 py-2 rounded border border-line bg-paper text-xs text-ink">
                 <option value="model_knowledge">Model knowledge (free tier)</option>
                 <option value="web_search">With web search (paid BYOK only)</option>
               </select>
             </label>
             <label className="block space-y-1 text-xs">
               <span className="text-muted">Brand name</span>
-              <input
-                type="text"
-                value={brandName}
-                onChange={(e) => setBrandName(e.target.value)}
-                className="w-full px-3 py-1.5 rounded border border-line bg-paper text-xs text-ink"
-              />
+              <input type="text" value={brandName} onChange={(e) => setBrandName(e.target.value)} className="w-full px-3 py-1.5 rounded border border-line bg-paper text-xs text-ink" />
             </label>
             <label className="block space-y-1 text-xs">
               <span className="text-muted">Domain</span>
-              <input
-                type="text"
-                value={domain}
-                onChange={(e) => setDomain(e.target.value)}
-                className="w-full px-3 py-1.5 rounded border border-line bg-paper text-xs text-ink"
-              />
+              <input type="text" value={domain} onChange={(e) => setDomain(e.target.value)} className="w-full px-3 py-1.5 rounded border border-line bg-paper text-xs text-ink" />
             </label>
             <label className="block space-y-1 text-xs">
               <span className="text-muted">Competitors (comma-separated)</span>
-              <input
-                type="text"
-                value={competitors}
-                onChange={(e) => setCompetitors(e.target.value)}
-                placeholder="Plausible, PostHog"
-                className="w-full px-3 py-1.5 rounded border border-line bg-paper text-xs text-ink"
-              />
+              <input type="text" value={competitors} onChange={(e) => setCompetitors(e.target.value)} placeholder="Plausible, PostHog" className="w-full px-3 py-1.5 rounded border border-line bg-paper text-xs text-ink" />
             </label>
           </div>
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowAdd(false)}
-              className="px-3 py-1.5 rounded border border-line text-xs text-muted hover:text-ink cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-3 py-1.5 rounded bg-signal-fill text-surface text-xs font-medium hover:bg-signal-hover cursor-pointer"
-            >
-              Save prompt
-            </button>
+            <button type="button" onClick={() => setShowAdd(false)} className="px-3 py-1.5 rounded border border-line text-xs text-muted cursor-pointer">Cancel</button>
+            <button type="submit" className="px-3 py-1.5 rounded bg-signal-fill text-surface text-xs font-medium cursor-pointer">Save prompt</button>
           </div>
         </form>
       )}
 
-      {/* Prompts Table */}
       <div className="bg-surface border border-line rounded-lg overflow-hidden">
         <div className="px-4 py-3 border-b border-line bg-paper/60 flex items-center justify-between text-xs">
           <span className="font-semibold text-ink">Tracked Buyer Prompts</span>
@@ -301,7 +275,7 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
             <thead>
               <tr className="border-b border-line text-[10px] font-mono uppercase tracking-wider text-muted">
                 <th className="py-2.5 px-4">Buyer Prompt</th>
-                <th className="py-2.5 px-3">Mode</th>
+                <th className="py-2.5 px-3">Provenance / Mode</th>
                 <th className="py-2.5 px-3">Mentioned</th>
                 <th className="py-2.5 px-3">Recommended</th>
                 <th className="py-2.5 px-3">Cited</th>
@@ -311,18 +285,12 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
             </thead>
             <tbody>
               {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-muted font-mono">
-                    Loading prompts…
-                  </td>
-                </tr>
+                <tr><td colSpan={7} className="py-8 text-center text-muted font-mono">Loading prompts…</td></tr>
               ) : prompts.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-10 px-4 text-center space-y-2">
                     <p className="text-sm font-medium text-ink">No tracked prompts yet</p>
-                    <p className="text-xs text-muted">
-                      Add a buyer question above or complete onboarding to start sampling.
-                    </p>
+                    <p className="text-xs text-muted">Add a buyer question above or complete onboarding to start sampling.</p>
                   </td>
                 </tr>
               ) : (
@@ -338,75 +306,44 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
                       )}
                     </td>
                     <td className="py-3 px-3 font-mono text-[11px] text-muted">
-                      {p.mode === 'web_search' ? 'With web search' : 'Model knowledge'}
+                      {p.mode === 'web_search' ? 'api-grounded' : 'model-knowledge'}
                     </td>
                     <td className="py-3 px-3 font-mono tabular-nums text-ink">
-                      {p.run_count === 0 || p.mentioned.rate === null
-                        ? '—'
-                        : `${Math.round(p.mentioned.rate * 100)}% (${p.mentioned.k}/${p.mentioned.n})`}
+                      {p.run_count === 0 || p.mentioned.rate === null ? '—' : `${Math.round(p.mentioned.rate * 100)}% (${p.mentioned.k}/${p.mentioned.n})`}
                     </td>
                     <td className="py-3 px-3 font-mono tabular-nums text-ink">
-                      {p.run_count === 0 || p.recommended.rate === null
-                        ? '—'
-                        : `${Math.round(p.recommended.rate * 100)}% (${p.recommended.k}/${p.recommended.n})`}
+                      {p.run_count === 0 || p.recommended.rate === null ? '—' : `${Math.round(p.recommended.rate * 100)}% (${p.recommended.k}/${p.recommended.n})`}
                     </td>
                     <td className="py-3 px-3 font-mono tabular-nums text-muted">
-                      {p.cited.not_measured || p.cited.rate === null
-                        ? 'Not measured'
-                        : p.run_count === 0
-                        ? '—'
-                        : `${Math.round(p.cited.rate * 100)}% (${p.cited.k}/${p.cited.n})`}
+                      {p.cited.not_measured || p.cited.rate === null ? 'Not measured' : `${Math.round(p.cited.rate * 100)}% (${p.cited.k}/${p.cited.n})`}
                     </td>
                     <td className="py-3 px-3">
                       {p.job_status === 'deferred' ? (
-                        <span
-                          title={p.job_reason}
-                          className="inline-flex items-center gap-1 text-[11px] font-mono text-watch-text"
-                        >
-                          <Clock className="w-3 h-3" />
-                          <span>Deferred</span>
-                        </span>
-                      ) : p.job_status === 'failed' ? (
-                        <span
-                          title={p.job_reason}
-                          className="text-[11px] font-mono text-signal-text"
-                        >
-                          Model unavailable
+                        <span title={p.job_reason} className="inline-flex items-center gap-1 text-[11px] font-mono text-watch-text">
+                          <Clock className="w-3 h-3" /><span>Deferred</span>
                         </span>
                       ) : (
-                        <span className="text-[11px] font-mono text-muted">
-                          {p.run_count} runs
-                        </span>
+                        <span className="text-[11px] font-mono text-muted">{p.run_count} runs</span>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => handleRunNow(p)}
-                        disabled={runningId === p.id}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line bg-paper text-[11px] font-medium text-ink hover:border-signal cursor-pointer"
-                      >
-                        {runningId === p.id ? (
-                          <Loader2 className="w-3 h-3 animate-spin" />
-                        ) : (
-                          <Play className="w-3 h-3" />
-                        )}
+                    <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+                      <button type="button" onClick={() => handleRunNow(p)} disabled={runningId === p.id} className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line bg-paper text-[11px] font-medium text-ink hover:border-signal cursor-pointer">
+                        {runningId === p.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Play className="w-3 h-3" />}
                         <span>Run now</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleInspect(p)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line bg-paper text-[11px] text-ink hover:border-ink/40 cursor-pointer"
-                      >
-                        <Eye className="w-3 h-3" />
-                        <span>Answers</span>
+                      <button type="button" onClick={() => handleInspect(p)} className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line bg-paper text-[11px] text-ink cursor-pointer">
+                        <Eye className="w-3 h-3" /><span>Answers</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(p.id)}
-                        aria-label={`Delete prompt ${p.prompt_text}`}
-                        className="inline-flex items-center p-1 rounded border border-line text-muted hover:text-signal-text cursor-pointer"
-                      >
+                      <button type="button" onClick={() => setPastePrompt(p)} className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line bg-paper text-[11px] text-ink cursor-pointer">
+                        <ClipboardPaste className="w-3 h-3" /><span>Paste answer</span>
+                      </button>
+                      <button type="button" onClick={() => setComparePrompt(p)} className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line bg-paper text-[11px] text-ink cursor-pointer">
+                        <GitCompare className="w-3 h-3" /><span>Compare</span>
+                      </button>
+                      <button type="button" onClick={() => setDriftPrompt(p)} className="inline-flex items-center gap-1 px-2 py-1 rounded border border-line bg-paper text-[11px] text-ink cursor-pointer">
+                        <Activity className="w-3 h-3" /><span>Drift</span>
+                      </button>
+                      <button type="button" onClick={() => handleDelete(p.id)} aria-label={`Delete prompt ${p.prompt_text}`} className="inline-flex items-center p-1 rounded border border-line text-muted hover:text-signal-text cursor-pointer">
                         <Trash2 className="w-3 h-3" />
                       </button>
                     </td>
@@ -418,11 +355,10 @@ export const PromptsPage: React.FC<PromptsPageProps> = ({
         </div>
       </div>
 
-      <AnswerDrawer
-        prompt={drawerPrompt}
-        runs={drawerRuns}
-        onClose={() => setDrawerPrompt(null)}
-      />
+      <AnswerDrawer prompt={drawerPrompt} runs={drawerRuns} onClose={() => setDrawerPrompt(null)} />
+      <PasteAnswerModal prompt={pastePrompt} onClose={() => setPastePrompt(null)} onSaved={setNotice} />
+      <ComparePagesModal prompt={comparePrompt} onClose={() => setComparePrompt(null)} />
+      <DriftModal prompt={driftPrompt} onClose={() => setDriftPrompt(null)} onQuotaChanged={onQuotaChanged} />
     </div>
   );
 };

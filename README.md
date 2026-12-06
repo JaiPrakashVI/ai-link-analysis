@@ -161,9 +161,10 @@ npm run dev
 ```
 - Public Landing Scan: `/` (zero-LLM static audit via `/api/audit`)
 - Public Result Page: `/r/:id` (`noindex`, share card PNG at `/api/audit/:id/card.png`)
-- Protected Workspace: `/overview`, `/prompts`, `/sources`, `/fix`, `/audit`, `/onboarding`
-- Optional backend env vars: `PAGESPEED_API_KEY`, `BYOK_ENCRYPTION_KEY`, `CRON_TICK_SECRET`, `HOSTED_DAILY_QUOTA`, `USER_DAILY_QUOTA`
+- Protected Workspace: `/overview`, `/prompts`, `/sources`, `/fix`, `/audit`, `/settings`, `/onboarding`
+- Optional backend env vars: `PAGESPEED_API_KEY`, `BYOK_ENCRYPTION_KEY`, `CRON_TICK_SECRET`, `HOSTED_DAILY_QUOTA`, `USER_DAILY_QUOTA`, `SUPABASE_DB_URL`
 - External cron setup for `POST /internal/tick` documented in `docs/measurement/scheduling.md`
+- Cookieless AI Referral Snippet (`snippet/dist/citeline-referrals.min.js`, 421 bytes gzipped): build via `node snippet/build.mjs`, install & dogfooding documented in `docs/insight/referrals-privacy.md`
 
 ### 4. Run Citeline Frontend & QA Suite
 ```bash

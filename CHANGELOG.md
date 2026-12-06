@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.0] - 2026-12-06 — Insight & Action (`feat/insight-action`)
+### Added
+- **Ethics Rule & Skills:** Added `.agents/rules/ethics-no-astroturf.md` (`always_on`) and `source-classification`, `privacy-first-analytics`, and `experiment-honesty` skills.
+- **Paste a Real Answer & Source Stack (`app/sources/`, `SourcesPage.tsx`):** Added `user-pasted` provenance analysis (0 quota), `app/sources/domains.json` taxonomy, user overrides, explicit earnable/non-spam rules, and domain drilldown drawer.
+- **Structural Comparison & Wrong-Facts (`app/compare/`, `app/facts/`):** Added deterministic SSRF-safe page structural diffing (`What they have that you don't`, hypothesis-labeled) and `rapidfuzz` Fact Sheet contradiction detector with confirm/dismiss and official-site correction guidance.
+- **Fix Queue, Markers & Honest Experiments (`app/insight/`, `FixPage.tsx`, `OverviewPage.tsx`):** Added transparent priority formula (`(severity_weight * breadth) / effort_divisor`), shipped chart markers (`<ReferenceLine>` + text alternative), and Wilson non-overlap Experiment evaluation.
+- **Privacy-First AI Referrals (`snippet/`, `app/collect/`):** Built cookieless `< 2 KB gzipped` snippet (`654` raw / `421` bytes gzipped), honoring GPC/DNT, sending `text/plain` `sendBeacon` to daily-aggregate-only `/collect`, with platform install instructions and verify/delete controls.
+- **Gated Prompt Drift Test (`app/insight/drift.py`):** L1–L5 graded paraphrases with cost preview, explicit confirmation, and small-`n` warnings.
+- **Migration & QA:** Added `supabase/migrations/0005_insight_and_action.sql` (12 tables with RLS & zero `anon` access; unapplied), `tests/test_insight_action.py`, updated Playwright + axe suite, 5-pair comparison benchmark (`docs/insight/benchmark.md`), and `docs/insight/*`.
+
 ## [0.4.1] - 2026-12-06 — Persistence Layer & Prompt 3B Gap Closure (`feat/measurement-engine`)
 ### Added
 - **Repository Persistence Layer (`app/measure/repository.py`):** Added `MeasurementRepository` interface with `PostgresMeasurementRepository` (`psycopg` v3 `AsyncConnectionPool` with `prepare_threshold=None` for Supabase Supavisor Transaction Mode `:6543`) and `InMemoryMeasurementRepository` (unit tests only).

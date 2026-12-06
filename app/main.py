@@ -14,6 +14,8 @@ import uvicorn
 from app.config import get_settings
 from app.auth import AuthenticatedUser, get_current_user
 from app.audit.router import limiter, router as audit_router
+from app.collect.router import collect_router
+from app.insight.router import insight_router
 from app.measure.router import measure_router
 from app.schemas import (
     ErrorResponse,
@@ -91,6 +93,8 @@ app.add_middleware(
 
 app.include_router(audit_router)
 app.include_router(measure_router)
+app.include_router(insight_router)
+app.include_router(collect_router)
 
 
 # ==============================================================================
