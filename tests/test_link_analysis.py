@@ -680,8 +680,8 @@ async def test_llm_automatic_fallback():
 
     # Primary model throws exception; fallback model succeeds
     async def mock_generate(model, contents, config):
-        if "flash-lite" not in model:
-            raise Exception("503 Service Unavailable: High load on gemini-2.5-flash")
+        if model == service.settings.PRIMARY_MODEL:
+            raise Exception(f"503 Service Unavailable: High load on {model}")
         # Return fallback mock response
         mock_resp = MagicMock()
         mock_resp.parsed = build_mock_llm_output()

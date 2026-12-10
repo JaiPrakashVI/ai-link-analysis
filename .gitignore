@@ -12,7 +12,8 @@ env/
 env.bak/
 venv.bak/
 node_modules/
-dist/
+/dist/
+frontend/dist/
 
 # Environment variables & secrets
 .env
@@ -22,14 +23,14 @@ dist/
 *.key
 
 # Distribution & build
-build/
+/build/
 develop-eggs/
-dist/
+/dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
